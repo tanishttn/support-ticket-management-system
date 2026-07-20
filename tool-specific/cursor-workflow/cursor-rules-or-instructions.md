@@ -1,17 +1,28 @@
-# Cursor Development Rules
+Use:
 
-1. Follow MVC architecture.
+Node.js
+Express
+MongoDB
+Mongoose
+React
+TypeScript
 
-2. Do not put database queries inside routes.
+Follow SOLID principles.
 
-3. All business rules must be inside services.
+Never generate code without validation.
 
-4. Status transition logic must be isolated.
+Use async/await.
 
-5. Create reusable components.
+Use repository/service architecture.
 
-6. Avoid unnecessary dependencies.
+Return consistent API responses.
 
-7. Explain generated code before implementation.
+Use Zod for request validation.
 
-8. Ask for clarification when requirements are ambiguous.
+Generate Jest tests.
+
+Follow ESLint.
+
+Prefer reusable components.
+
+Never hardcode secrets.
