@@ -4,8 +4,6 @@ Task log for building the **Core** assessment scope. Status reflects the reposit
 
 **Status legend:** `Done` · `Partial` · `N/A`
 
-**Evidence types:** git commit · test suite · doc file · prompt file · manual note
-
 ---
 
 ## 1. Project setup
@@ -72,9 +70,9 @@ Task log for building the **Core** assessment scope. Status reflects the reposit
 | Ticket details page | Done | `pages/TicketDetails.tsx`, `useTicketDetails.ts` | Creator, assignee, timestamps, delete |
 | Inline ticket edit (title, description, priority, assignee) | Done | `TicketEditForm.tsx` | Wired in `TicketDetails.tsx`; addresses code-review gap #4–7 |
 | Status change form | Done | `TicketStatusForm.tsx` | Only allowed next statuses |
-| Comments section | Done | `TicketComments.tsx`, `CommentList.tsx`, `CommentForm.tsx` | See §7 |
+| Comments section | Done | `TicketComments.tsx`, `CommentList.tsx`, `CommentForm.tsx` | See 7 |
 | User management UI (beyond Core minimum) | Done | `Users.tsx`, `CreateUser.tsx`, `EditUser.tsx`, hooks | Implemented; not required for Core (`code-review-notes.md`) |
-| Loading / error / empty states | Done | `Tickets.tsx`, `TicketDetails.tsx`, `TicketComments.tsx` | `ui-flow.md` §10–12 |
+| Loading / error / empty states | Done | `Tickets.tsx`, `TicketDetails.tsx`, `TicketComments.tsx` | `ui-flow.md` 10–12 |
 | Shared frontend validation helpers | Done | `frontend/src/utils/validation.ts`, `formatDate.ts` | Code review fix M7+M14 |
 | Production build | Done | `frontend/dist/` | `npm run build` succeeds |
 
@@ -202,12 +200,12 @@ Cross-reference to `implementation-plan.md`:
 
 | Milestone | Tasks completed |
 |---|---|
-| 1 — Project setup | §1 |
-| 2 — Database layer | §2 |
-| 3 — Backend APIs | §3, §5 (API), §7 |
-| 4 — State machine | §6, §8 (transition tests) |
-| 5 — Frontend | §4, §5 (UI) |
-| 6 — Testing and documentation | §8, §10, §11 |
+| 1 — Project setup | 1 |
+| 2 — Database layer | 2 |
+| 3 — Backend APIs | 3, 5 (API), 7 |
+| 4 — State machine | 6, 8 (transition tests) |
+| 5 — Frontend | 4, 5 (UI) |
+| 6 — Testing and documentation | 8, 10, 11 |
 
 ---
 

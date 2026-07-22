@@ -184,7 +184,7 @@ Recurring instructions used across recorded Cursor sessions:
 - Implement ticket CRUD, search/filter, comments, and **backend-enforced** status lifecycle.
 - Persist data in MongoDB; document setup in `README.md` / `database/setup-notes.md`.
 - Meaningful validation errors; integration tests for transitions.
-- **Do not prioritize Stretch work** (auth, notifications, dashboard) before Core gaps — see `code-review-notes.md` § Unnecessary Stretch Work to Avoid.
+- **Do not prioritize Stretch work** (auth, notifications, dashboard) before Core gaps — see `code-review-notes.md`  Unnecessary Stretch Work to Avoid.
 
 ---
 

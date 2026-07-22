@@ -171,7 +171,7 @@ On mount, parallel requests:
 | Ticket | `GET /api/tickets/:id` |
 | Users (for edit assignee + status actor) | `GET /api/users` |
 
-Comments load separately in `TicketComments` → `useTicketComments` (see §9).
+Comments load separately in `TicketComments` → `useTicketComments` (see 9).
 
 `statusActorId` is resolved: first `Support` → first `Admin` → ticket creator → first user.
 
@@ -223,7 +223,7 @@ Pre-filled from current ticket via `ticketToEditValues()`:
 | Title | Text input, max 200 |
 | Description | Textarea, max 5000 |
 | Priority | Select (Low / Medium / High) |
-| Assignee | Select — see §7 |
+| Assignee | Select — see 7 |
 
 ### Submit flow
 
