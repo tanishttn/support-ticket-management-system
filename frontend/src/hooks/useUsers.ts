@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ApiError } from "../api/client";
+import { getErrorMessage } from "../api/client";
 import {
   deleteUser as deleteUserApi,
   getUsers,
@@ -21,9 +21,7 @@ export function useUsers(initialParams?: GetUsersParams) {
       const result = await getUsers(params);
       setUsers(result.items);
     } catch (err) {
-      const message =
-        err instanceof ApiError ? err.message : "Failed to load users";
-      setError(message);
+      setError(getErrorMessage(err, "Failed to load users."));
       setUsers([]);
     } finally {
       setLoading(false);

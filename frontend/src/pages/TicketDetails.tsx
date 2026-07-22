@@ -1,28 +1,39 @@
+import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { StatusBadge } from "../components/StatusBadge";
 import { TicketComments } from "../components/TicketComments";
+import { TicketEditForm } from "../components/TicketEditForm";
+import type { TicketEditFormValues } from "../components/TicketEditForm";
 import { TicketStatusForm } from "../components/TicketStatusForm";
 import { useTicketDetails } from "../hooks/useTicketDetails";
-
-function formatDate(value: string): string {
-  return new Date(value).toLocaleString();
-}
+import { formatDate } from "../utils/formatDate";
 
 export function TicketDetails() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const [isEditing, setIsEditing] = useState(false);
 
   const {
     ticket,
+    users,
     loading,
     error,
     notFound,
+    editInitialValues,
+    editSubmitting,
+    editError,
+    editSuccess,
+    editFieldErrors,
     nextStatuses,
     statusSubmitting,
     statusError,
+    statusSuccess,
     deleting,
     deleteError,
     fetchTicket,
+    updateTicketFields,
+    clearEditFeedback,
+    clearStatusError,
     updateStatus,
     removeTicket,
   } = useTicketDetails(id);
@@ -48,6 +59,23 @@ export function TicketDetails() {
     }
   };
 
+  const handleStartEdit = () => {
+    clearEditFeedback();
+    setIsEditing(true);
+  };
+
+  const handleCancelEdit = () => {
+    clearEditFeedback();
+    setIsEditing(false);
+  };
+
+  const handleEditSubmit = async (values: TicketEditFormValues) => {
+    const updated = await updateTicketFields(values);
+    if (updated) {
+      setIsEditing(false);
+    }
+  };
+
   if (loading) {
     return (
       <section className="page">
@@ -58,7 +86,7 @@ export function TicketDetails() {
     );
   }
 
-  if (error || !ticket) {
+  if (error || !ticket || !editInitialValues) {
     return (
       <section className="page">
         <p className="state-message error" role="alert">
@@ -100,6 +128,15 @@ export function TicketDetails() {
           >
             Back
           </button>
+          {!isEditing ? (
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={handleStartEdit}
+            >
+              Edit Ticket
+            </button>
+          ) : null}
           <button
             type="button"
             className="btn-danger"
@@ -117,45 +154,86 @@ export function TicketDetails() {
         </p>
       ) : null}
 
-      <div className="ticket-detail">
-        <dl className="detail-grid">
-          <div className="detail-grid-full">
-            <dt>Description</dt>
-            <dd className="ticket-description">{ticket.description}</dd>
-          </div>
-          <div>
-            <dt>Priority</dt>
-            <dd>
-              <span
-                className={`priority priority-${ticket.priority.toLowerCase()}`}
-              >
-                {ticket.priority}
-              </span>
-            </dd>
-          </div>
-          <div>
-            <dt>Status</dt>
-            <dd>
-              <StatusBadge status={ticket.status} />
-            </dd>
-          </div>
-          <div>
-            <dt>Created</dt>
-            <dd>{formatDate(ticket.createdAt)}</dd>
-          </div>
-          <div>
-            <dt>Updated</dt>
-            <dd>{formatDate(ticket.updatedAt)}</dd>
-          </div>
-        </dl>
-      </div>
+      {editSuccess ? (
+        <p className="state-message success" role="status">
+          {editSuccess}
+        </p>
+      ) : null}
+
+      {isEditing ? (
+        <section className="edit-section">
+          <h2>Edit Ticket</h2>
+          <TicketEditForm
+            initialValues={editInitialValues}
+            users={users}
+            submitting={editSubmitting}
+            error={editError}
+            fieldErrors={editFieldErrors}
+            onSubmit={handleEditSubmit}
+            onCancel={handleCancelEdit}
+          />
+        </section>
+      ) : (
+        <div className="ticket-detail">
+          <dl className="detail-grid">
+            <div className="detail-grid-full">
+              <dt>Description</dt>
+              <dd className="ticket-description">{ticket.description}</dd>
+            </div>
+            <div>
+              <dt>Priority</dt>
+              <dd>
+                <span
+                  className={`priority priority-${ticket.priority.toLowerCase()}`}
+                >
+                  {ticket.priority}
+                </span>
+              </dd>
+            </div>
+            <div>
+              <dt>Status</dt>
+              <dd>
+                <StatusBadge status={ticket.status} />
+              </dd>
+            </div>
+            <div>
+              <dt>Creator</dt>
+              <dd>
+                {ticket.createdBy.name} ({ticket.createdBy.role})
+              </dd>
+            </div>
+            <div>
+              <dt>Assignee</dt>
+              <dd>
+                {ticket.assignedTo
+                  ? `${ticket.assignedTo.name} (${ticket.assignedTo.role})`
+                  : "Unassigned"}
+              </dd>
+            </div>
+            <div>
+              <dt>Created</dt>
+              <dd>{formatDate(ticket.createdAt)}</dd>
+            </div>
+            <div>
+              <dt>Updated</dt>
+              <dd>{formatDate(ticket.updatedAt)}</dd>
+            </div>
+          </dl>
+        </div>
+      )}
 
       <section className="status-section">
         <h2>Update Status</h2>
+        {statusSuccess ? (
+          <p className="state-message success" role="status">
+            {statusSuccess}
+          </p>
+        ) : null}
         <TicketStatusForm
           nextStatuses={nextStatuses}
           submitting={statusSubmitting}
           error={statusError}
+          onClearError={clearStatusError}
           onSubmit={updateStatus}
         />
       </section>

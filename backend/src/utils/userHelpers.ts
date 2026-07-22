@@ -1,4 +1,5 @@
 import User from "../models/User";
+import { fieldError } from "../types/apiErrors";
 import { assertValidObjectId, ServiceError } from "./serviceError";
 
 export const assertUserExists = async (
@@ -11,7 +12,7 @@ export const assertUserExists = async (
 
   if (!user) {
     throw new ServiceError(`${fieldName} not found`, 404, [
-      `No user found for ${fieldName}`,
+      fieldError(fieldName, `No user found for ${fieldName}`),
     ]);
   }
 

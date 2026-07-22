@@ -1,14 +1,11 @@
 import { Link } from "react-router-dom";
 import type { Ticket } from "../api/ticketApi";
+import { formatDate } from "../utils/formatDate";
 import { StatusBadge } from "./StatusBadge";
 
 type TicketCardProps = {
   ticket: Ticket;
 };
-
-function formatCreatedDate(value: string): string {
-  return new Date(value).toLocaleString();
-}
 
 export function TicketCard({ ticket }: TicketCardProps) {
   return (
@@ -26,7 +23,7 @@ export function TicketCard({ ticket }: TicketCardProps) {
         <span className={`priority priority-${ticket.priority.toLowerCase()}`}>
           {ticket.priority}
         </span>
-        <span>Created {formatCreatedDate(ticket.createdAt)}</span>
+        <span>Created {formatDate(ticket.createdAt)}</span>
       </div>
 
       <Link to={`/tickets/${ticket._id}`} className="ticket-card-link">

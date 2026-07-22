@@ -5,6 +5,7 @@ import {
   sendPaginatedSuccess,
   sendError,
   handleServiceError,
+  fieldError,
 } from "../utils/controllerHelpers";
 import { getQueryValue, getRouteParam } from "../utils/requestHelpers";
 import { getPaginationParams } from "../utils/paginationHelpers";
@@ -67,7 +68,9 @@ export const updateTicket = async (req: Request, res: Response) => {
     const { id } = req.params;
 
     if (!id) {
-      return sendError(res, 400, "Validation failed", ["Ticket id is required"]);
+      return sendError(res, 400, "Validation failed", [
+        fieldError("id", "Ticket id is required"),
+      ]);
     }
 
     const { title, description, priority, assignedTo } = req.body;
@@ -77,7 +80,10 @@ export const updateTicket = async (req: Request, res: Response) => {
 
     if (!hasUpdateField) {
       return sendError(res, 400, "Validation failed", [
-        "Provide at least one of: title, description, priority, assignedTo",
+        fieldError(
+          "unknown",
+          "Provide at least one of: title, description, priority, assignedTo",
+        ),
       ]);
     }
 

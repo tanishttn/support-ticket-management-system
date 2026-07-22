@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { ApiError } from "../api/client";
+import { ApiError, getErrorMessage } from "../api/client";
 import {
   createTicketComment,
   getTicketComments,
   type Comment,
 } from "../api/commentApi";
 import { getUsers } from "../api/userApi";
+import { getFieldErrorMessage } from "../utils/validation";
 
 export function useTicketComments(
   ticketId: string | undefined,
@@ -17,6 +18,7 @@ export function useTicketComments(
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
 
   const fetchComments = useCallback(async () => {
     if (!ticketId) {
@@ -44,9 +46,7 @@ export function useTicketComments(
       setAuthorId(author?._id ?? "");
     } catch (err) {
       setComments([]);
-      const message =
-        err instanceof ApiError ? err.message : "Failed to load comments.";
-      setError(message);
+      setError(getErrorMessage(err, "Failed to load comments."));
     } finally {
       setLoading(false);
     }
@@ -60,21 +60,25 @@ export function useTicketComments(
     async (message: string): Promise<boolean> => {
       if (!ticketId) {
         setSubmitError("Ticket not found.");
+        setSubmitSuccess(null);
         return false;
       }
 
       if (!message.trim()) {
         setSubmitError("Comment cannot be empty.");
+        setSubmitSuccess(null);
         return false;
       }
 
       if (!authorId) {
         setSubmitError("No user available to post a comment.");
+        setSubmitSuccess(null);
         return false;
       }
 
       setSubmitting(true);
       setSubmitError(null);
+      setSubmitSuccess(null);
 
       try {
         await createTicketComment(ticketId, {
@@ -83,11 +87,17 @@ export function useTicketComments(
         });
 
         await fetchComments();
+        setSubmitSuccess("Comment posted successfully.");
         return true;
       } catch (err) {
-        const submitMessage =
-          err instanceof ApiError ? err.message : "Failed to add comment.";
-        setSubmitError(submitMessage);
+        if (err instanceof ApiError) {
+          const fieldMessage = getFieldErrorMessage(err.errors, "message");
+          setSubmitError(
+            fieldMessage ?? getErrorMessage(err, "Failed to add comment."),
+          );
+        } else {
+          setSubmitError(getErrorMessage(err, "Failed to add comment."));
+        }
         return false;
       } finally {
         setSubmitting(false);
@@ -96,13 +106,20 @@ export function useTicketComments(
     [ticketId, authorId, fetchComments],
   );
 
+  const clearSubmitFeedback = useCallback(() => {
+    setSubmitError(null);
+    setSubmitSuccess(null);
+  }, []);
+
   return {
     comments,
     loading,
     error,
     submitting,
     submitError,
+    submitSuccess,
     fetchComments,
     addComment,
+    clearSubmitFeedback,
   };
 }

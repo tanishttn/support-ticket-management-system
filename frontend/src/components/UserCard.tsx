@@ -1,14 +1,11 @@
 import { Link } from "react-router-dom";
 import type { User } from "../api/userApi";
+import { formatDate } from "../utils/formatDate";
 import { UserRoleBadge } from "./UserRoleBadge";
 
 type UserCardProps = {
   user: User;
 };
-
-function formatDate(value: string): string {
-  return new Date(value).toLocaleString();
-}
 
 export function UserCard({ user }: UserCardProps) {
   return (

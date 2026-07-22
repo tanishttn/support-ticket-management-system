@@ -334,6 +334,16 @@ textarea {
   color: #15803d;
 }
 
+.state-message-muted {
+  color: #6b7280;
+  font-size: 0.9rem;
+}
+
+.ticket-list-dimmed {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
 .state-message {
   margin: 0 0 1rem;
 }

@@ -9,6 +9,7 @@ import {
   type TicketStatus,
 } from "../constants/enums";
 import { isValidStatusTransition } from "../constants/statusTransitions";
+import { fieldError } from "../types/apiErrors";
 import {
   ServiceError,
   handleDatabaseError,
@@ -69,7 +70,10 @@ const buildTicketQuery = (filters: TicketFilters = {}) => {
   if (filters.status) {
     if (!TICKET_STATUSES.includes(filters.status as TicketStatus)) {
       throw new ServiceError("Invalid status filter", 400, [
-        `Status must be one of: ${TICKET_STATUSES.join(", ")}`,
+        fieldError(
+          "status",
+          `Status must be one of: ${TICKET_STATUSES.join(", ")}`,
+        ),
       ]);
     }
 
@@ -79,7 +83,10 @@ const buildTicketQuery = (filters: TicketFilters = {}) => {
   if (filters.priority) {
     if (!TICKET_PRIORITIES.includes(filters.priority as TicketPriority)) {
       throw new ServiceError("Invalid priority filter", 400, [
-        `Priority must be one of: ${TICKET_PRIORITIES.join(", ")}`,
+        fieldError(
+          "priority",
+          `Priority must be one of: ${TICKET_PRIORITIES.join(", ")}`,
+        ),
       ]);
     }
 
@@ -100,7 +107,10 @@ export const createTicket = async (data: CreateTicketData) => {
 
     if (!title || !description || !priority || !createdBy) {
       throw new ServiceError("Missing required fields", 400, [
-        "title, description, priority, and createdBy are required",
+        fieldError(
+          "unknown",
+          "title, description, priority, and createdBy are required",
+        ),
       ]);
     }
 
@@ -157,7 +167,7 @@ export const getTicketById = async (id: string) => {
 
     if (!ticket) {
       throw new ServiceError("Ticket not found", 404, [
-        "No ticket found with the provided id",
+        fieldError("id", "No ticket found with the provided id"),
       ]);
     }
 
@@ -196,7 +206,10 @@ export const updateTicket = async (id: string, data: UpdateTicketData) => {
 
     if (Object.keys(updateData).length === 0) {
       throw new ServiceError("No valid fields provided for update", 400, [
-        "Provide at least one of: title, description, priority, assignedTo",
+        fieldError(
+          "unknown",
+          "Provide at least one of: title, description, priority, assignedTo",
+        ),
       ]);
     }
 
@@ -207,7 +220,7 @@ export const updateTicket = async (id: string, data: UpdateTicketData) => {
 
     if (!ticket) {
       throw new ServiceError("Ticket not found", 404, [
-        "No ticket found with the provided id",
+        fieldError("id", "No ticket found with the provided id"),
       ]);
     }
 
@@ -227,12 +240,17 @@ export const updateTicketStatus = async (
     assertValidObjectId(id, "ticket id");
 
     if (!status) {
-      throw new ServiceError("Status is required", 400, ["status is required"]);
+      throw new ServiceError("Status is required", 400, [
+        fieldError("status", "status is required"),
+      ]);
     }
 
     if (!TICKET_STATUSES.includes(status)) {
       throw new ServiceError("Invalid status", 400, [
-        `Status must be one of: ${TICKET_STATUSES.join(", ")}`,
+        fieldError(
+          "status",
+          `Status must be one of: ${TICKET_STATUSES.join(", ")}`,
+        ),
       ]);
     }
 
@@ -251,7 +269,10 @@ export const updateTicketStatus = async (
 
       if (!isValidStatusTransition(ticket.status, status)) {
         throw new ServiceError("Invalid status transition", 400, [
-          `Cannot transition from ${ticket.status} to ${status}`,
+          fieldError(
+            "status",
+            `Cannot transition from ${ticket.status} to ${status}`,
+          ),
         ]);
       }
 
@@ -278,7 +299,7 @@ export const updateTicketStatus = async (
 
     if (!updatedTicket) {
       throw new ServiceError("Ticket not found", 404, [
-        "No ticket found with the provided id",
+        fieldError("id", "No ticket found with the provided id"),
       ]);
     }
 
@@ -291,25 +312,33 @@ export const updateTicketStatus = async (
 };
 
 export const deleteTicket = async (id: string) => {
+  const session = await mongoose.startSession();
+
   try {
     assertValidObjectId(id, "ticket id");
 
-    const ticket = await Ticket.findById(id).select("_id");
+    let deletedId;
 
-    if (!ticket) {
-      throw new ServiceError("Ticket not found", 404, [
-        "No ticket found with the provided id",
-      ]);
-    }
+    await session.withTransaction(async () => {
+      const ticket = await Ticket.findById(id).session(session).select("_id");
 
-    await Promise.all([
-      Comment.deleteMany({ ticketId: id }),
-      StatusHistory.deleteMany({ ticketId: id }),
-      Ticket.findByIdAndDelete(id),
-    ]);
+      if (!ticket) {
+        throw new ServiceError("Ticket not found", 404, [
+          fieldError("id", "No ticket found with the provided id"),
+        ]);
+      }
 
-    return { id: ticket._id };
+      await Comment.deleteMany({ ticketId: id }).session(session);
+      await StatusHistory.deleteMany({ ticketId: id }).session(session);
+      await Ticket.findByIdAndDelete(id).session(session);
+
+      deletedId = ticket._id;
+    });
+
+    return { id: deletedId };
   } catch (error) {
     handleDatabaseError(error);
+  } finally {
+    await session.endSession();
   }
 };

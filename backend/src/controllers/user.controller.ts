@@ -5,6 +5,7 @@ import {
   sendPaginatedSuccess,
   sendError,
   handleServiceError,
+  fieldError,
 } from "../utils/controllerHelpers";
 import { getQueryValue, getRouteParam } from "../utils/requestHelpers";
 import { getPaginationParams } from "../utils/paginationHelpers";
@@ -43,7 +44,9 @@ export const getUser = async (req: Request, res: Response) => {
     const { id } = req.params;
 
     if (!id) {
-      return sendError(res, 400, "Validation failed", ["User id is required"]);
+      return sendError(res, 400, "Validation failed", [
+        fieldError("id", "User id is required"),
+      ]);
     }
 
     const user = await userService.getUserById(getRouteParam(id));
@@ -59,7 +62,9 @@ export const updateUser = async (req: Request, res: Response) => {
     const { id } = req.params;
 
     if (!id) {
-      return sendError(res, 400, "Validation failed", ["User id is required"]);
+      return sendError(res, 400, "Validation failed", [
+        fieldError("id", "User id is required"),
+      ]);
     }
 
     const { name, email, role } = req.body;
@@ -69,7 +74,7 @@ export const updateUser = async (req: Request, res: Response) => {
 
     if (!hasUpdateField) {
       return sendError(res, 400, "Validation failed", [
-        "Provide at least one of: name, email, role",
+        fieldError("unknown", "Provide at least one of: name, email, role"),
       ]);
     }
 
@@ -90,7 +95,9 @@ export const deleteUser = async (req: Request, res: Response) => {
     const { id } = req.params;
 
     if (!id) {
-      return sendError(res, 400, "Validation failed", ["User id is required"]);
+      return sendError(res, 400, "Validation failed", [
+        fieldError("id", "User id is required"),
+      ]);
     }
 
     await userService.deleteUser(getRouteParam(id));

@@ -1,4 +1,6 @@
 import type { Response } from "express";
+import type { FieldValidationError } from "../types/apiErrors";
+import { fieldError, normalizeFieldErrors } from "../types/apiErrors";
 import { ServiceError } from "./serviceError";
 
 export const sendSuccess = <T>(
@@ -34,12 +36,12 @@ export const sendError = (
   res: Response,
   statusCode: number,
   message: string,
-  errors: string[] = [],
+  errors: Array<string | FieldValidationError> = [],
 ): Response => {
   return res.status(statusCode).json({
     success: false,
     message,
-    errors,
+    errors: normalizeFieldErrors(errors),
   });
 };
 
@@ -50,3 +52,5 @@ export const handleServiceError = (error: unknown, res: Response): Response => {
 
   return sendError(res, 500, "Internal server error");
 };
+
+export { fieldError };
