@@ -1,11 +1,15 @@
+import type { Request, Response } from "express";
 import * as userService from "../services/user.service";
 import {
   sendSuccess,
+  sendPaginatedSuccess,
   sendError,
   handleServiceError,
 } from "../utils/controllerHelpers";
+import { getQueryValue, getRouteParam } from "../utils/requestHelpers";
+import { getPaginationParams } from "../utils/paginationHelpers";
 
-export const createUser = async (req, res) => {
+export const createUser = async (req: Request, res: Response) => {
   try {
     const { name, email, role } = req.body;
 
@@ -17,19 +21,24 @@ export const createUser = async (req, res) => {
   }
 };
 
-export const getUsers = async (req, res) => {
+export const getUsers = async (req: Request, res: Response) => {
   try {
-    const { search, role } = req.query;
+    const pagination = getPaginationParams(req.query);
+    const result = await userService.getAllUsers(
+      {
+        search: getQueryValue(req.query.search),
+        role: getQueryValue(req.query.role),
+      },
+      pagination,
+    );
 
-    const users = await userService.getAllUsers({ search, role });
-
-    return sendSuccess(res, 200, users);
+    return sendPaginatedSuccess(res, 200, result!.items, result!.pagination);
   } catch (error) {
     return handleServiceError(error, res);
   }
 };
 
-export const getUser = async (req, res) => {
+export const getUser = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
 
@@ -37,7 +46,7 @@ export const getUser = async (req, res) => {
       return sendError(res, 400, "Validation failed", ["User id is required"]);
     }
 
-    const user = await userService.getUserById(id);
+    const user = await userService.getUserById(getRouteParam(id));
 
     return sendSuccess(res, 200, user);
   } catch (error) {
@@ -45,7 +54,7 @@ export const getUser = async (req, res) => {
   }
 };
 
-export const updateUser = async (req, res) => {
+export const updateUser = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
 
@@ -64,7 +73,11 @@ export const updateUser = async (req, res) => {
       ]);
     }
 
-    const user = await userService.updateUser(id, { name, email, role });
+    const user = await userService.updateUser(getRouteParam(id), {
+      name,
+      email,
+      role,
+    });
 
     return sendSuccess(res, 200, user);
   } catch (error) {
@@ -72,7 +85,7 @@ export const updateUser = async (req, res) => {
   }
 };
 
-export const deleteUser = async (req, res) => {
+export const deleteUser = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
 
@@ -80,7 +93,7 @@ export const deleteUser = async (req, res) => {
       return sendError(res, 400, "Validation failed", ["User id is required"]);
     }
 
-    await userService.deleteUser(id);
+    await userService.deleteUser(getRouteParam(id));
 
     return res.status(204).send();
   } catch (error) {

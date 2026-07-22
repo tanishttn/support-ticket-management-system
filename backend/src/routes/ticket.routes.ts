@@ -4,9 +4,15 @@ import {
   getTickets,
   getTicket,
   updateTicket,
+  updateTicketStatus,
   deleteTicket,
 } from "../controllers/ticket.controller";
-import { createTicketValidation, updateTicketValidation } from "../validators/ticket.validator";
+import {
+  createTicketValidation,
+  updateTicketValidation,
+  updateTicketStatusValidation,
+  ticketIdParamValidation,
+} from "../validators/ticket.validator";
 import commentRoutes from "./comment.routes";
 
 const router = Router();
@@ -14,8 +20,9 @@ const router = Router();
 router.post("/", createTicketValidation, createTicket);
 router.get("/", getTickets);
 router.use("/:ticketId/comments", commentRoutes);
-router.get("/:id", getTicket);
+router.get("/:id", ticketIdParamValidation, getTicket);
 router.put("/:id", updateTicketValidation, updateTicket);
-router.delete("/:id", deleteTicket);
+router.patch("/:id/status", updateTicketStatusValidation, updateTicketStatus);
+router.delete("/:id", ticketIdParamValidation, deleteTicket);
 
 export default router;

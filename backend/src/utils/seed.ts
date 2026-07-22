@@ -12,9 +12,9 @@ import StatusHistory from "../models/StatusHistory";
 const SEED_EMAIL_DOMAIN = "@support-ticket-seed.local";
 
 const log = {
-  section: (title) => console.log(`\n--- ${title} ---`),
-  info: (message) => console.log(`  ${message}`),
-  success: (message) => console.log(`  ✓ ${message}`),
+  section: (title: string) => console.log(`\n--- ${title} ---`),
+  info: (message: string) => console.log(`  ${message}`),
+  success: (message: string) => console.log(`  ✓ ${message}`),
 };
 
 const cleanupSeedData = async () => {

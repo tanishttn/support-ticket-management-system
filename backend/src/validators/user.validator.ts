@@ -1,9 +1,9 @@
 import { body, param } from "express-validator";
 import { handleValidationErrors } from "../utils/validation";
 
-const ROLE_VALUES = ["ADMIN", "SUPPORT", "USER"];
+const ROLE_VALUES = ["ADMIN", "SUPPORT", "USER"] as const;
 
-const ROLE_MAP = {
+const ROLE_MAP: Record<(typeof ROLE_VALUES)[number], string> = {
   ADMIN: "Admin",
   SUPPORT: "Support",
   USER: "User",
@@ -30,7 +30,9 @@ export const createUserValidation = [
     .withMessage("Role is required")
     .isIn(ROLE_VALUES)
     .withMessage(`Role must be one of: ${ROLE_VALUES.join(", ")}`)
-    .customSanitizer((value) => ROLE_MAP[value] ?? value),
+    .customSanitizer(
+      (value: string) => ROLE_MAP[value as keyof typeof ROLE_MAP] ?? value,
+    ),
 
   handleValidationErrors,
 ];
@@ -59,7 +61,9 @@ export const updateUserValidation = [
     .optional()
     .isIn(ROLE_VALUES)
     .withMessage(`Role must be one of: ${ROLE_VALUES.join(", ")}`)
-    .customSanitizer((value) => ROLE_MAP[value] ?? value),
+    .customSanitizer(
+      (value: string) => ROLE_MAP[value as keyof typeof ROLE_MAP] ?? value,
+    ),
 
   handleValidationErrors,
 ];

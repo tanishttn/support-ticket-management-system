@@ -1,30 +1,14 @@
 import { body, param } from "express-validator";
 import { handleValidationErrors } from "../utils/validation";
 
-<<<<<<< Updated upstream:backend/src/validators/ticket.validator.js
-const PRIORITY_VALUES = ["LOW", "MEDIUM", "HIGH"];
-const STATUS_VALUES = ["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"];
-
-const PRIORITY_MAP = {
-=======
 const PRIORITY_VALUES = ["LOW", "MEDIUM", "HIGH"] as const;
+
 const PRIORITY_MAP: Record<(typeof PRIORITY_VALUES)[number], string> = {
->>>>>>> Stashed changes:backend/src/validators/ticket.validator.ts
   LOW: "Low",
   MEDIUM: "Medium",
   HIGH: "High",
 };
 
-<<<<<<< Updated upstream:backend/src/validators/ticket.validator.js
-const STATUS_MAP = {
-  OPEN: "Open",
-  IN_PROGRESS: "In Progress",
-  RESOLVED: "Resolved",
-  CLOSED: "Closed",
-};
-
-=======
->>>>>>> Stashed changes:backend/src/validators/ticket.validator.ts
 export const createTicketValidation = [
   body("title")
     .trim()
@@ -43,15 +27,12 @@ export const createTicketValidation = [
     .withMessage("Priority is required")
     .isIn(PRIORITY_VALUES)
     .withMessage(`Priority must be one of: ${PRIORITY_VALUES.join(", ")}`)
-    .customSanitizer((value) => PRIORITY_MAP[value] ?? value),
+    .customSanitizer(
+      (value: string) =>
+        PRIORITY_MAP[value as keyof typeof PRIORITY_MAP] ?? value,
+    ),
 
   body("status")
-<<<<<<< Updated upstream:backend/src/validators/ticket.validator.js
-    .optional()
-    .isIn(STATUS_VALUES)
-    .withMessage(`Status must be one of: ${STATUS_VALUES.join(", ")}`)
-    .customSanitizer((value) => STATUS_MAP[value] ?? value),
-=======
     .optional({ values: "null" })
     .custom((value) => {
       if (value !== undefined && value !== null && value !== "") {
@@ -62,7 +43,6 @@ export const createTicketValidation = [
 
       return true;
     }),
->>>>>>> Stashed changes:backend/src/validators/ticket.validator.ts
 
   body("createdBy")
     .notEmpty()
@@ -99,7 +79,10 @@ export const updateTicketValidation = [
     .optional()
     .isIn(PRIORITY_VALUES)
     .withMessage(`Priority must be one of: ${PRIORITY_VALUES.join(", ")}`)
-    .customSanitizer((value) => PRIORITY_MAP[value] ?? value),
+    .customSanitizer(
+      (value: string) =>
+        PRIORITY_MAP[value as keyof typeof PRIORITY_MAP] ?? value,
+    ),
 
   body("assignedTo")
     .optional({ values: "null" })
@@ -118,5 +101,49 @@ export const updateTicketValidation = [
       return true;
     }),
 
+  handleValidationErrors,
+];
+
+const STATUS_UPDATE_VALUES = [
+  "OPEN",
+  "IN_PROGRESS",
+  "RESOLVED",
+  "CLOSED",
+  "CANCELLED",
+] as const;
+
+const STATUS_UPDATE_MAP: Record<(typeof STATUS_UPDATE_VALUES)[number], string> =
+  {
+    OPEN: "Open",
+    IN_PROGRESS: "In Progress",
+    RESOLVED: "Resolved",
+    CLOSED: "Closed",
+    CANCELLED: "Cancelled",
+  };
+
+export const updateTicketStatusValidation = [
+  param("id").isMongoId().withMessage("Ticket id must be a valid id"),
+
+  body("status")
+    .notEmpty()
+    .withMessage("Status is required")
+    .isIn(STATUS_UPDATE_VALUES)
+    .withMessage(`Status must be one of: ${STATUS_UPDATE_VALUES.join(", ")}`)
+    .customSanitizer(
+      (value: string) =>
+        STATUS_UPDATE_MAP[value as keyof typeof STATUS_UPDATE_MAP] ?? value,
+    ),
+
+  body("changedBy")
+    .notEmpty()
+    .withMessage("changedBy is required")
+    .isMongoId()
+    .withMessage("changedBy must be a valid id"),
+
+  handleValidationErrors,
+];
+
+export const ticketIdParamValidation = [
+  param("id").isMongoId().withMessage("Ticket id must be a valid id"),
   handleValidationErrors,
 ];

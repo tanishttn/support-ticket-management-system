@@ -147,7 +147,7 @@ describe("Ticket API", () => {
         title: "VPN login failure",
         description: "Cannot connect after password change",
       });
-      const wrongStatusTicket = await createTestTicket(user, {
+      await createTestTicket(user, {
         title: "Email delivery issue",
         description: "Outbound messages are delayed",
       });
@@ -247,8 +247,6 @@ describe("Ticket API", () => {
       expect(response.body.data).toHaveLength(0);
     });
   });
-<<<<<<< Updated upstream
-=======
 
   describe("PATCH /api/tickets/:id/status", () => {
     describe("valid transitions", () => {
@@ -537,5 +535,4 @@ describe("Ticket API", () => {
       expect(response.body.success).toBe(false);
     });
   });
->>>>>>> Stashed changes
 });

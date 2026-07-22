@@ -142,11 +142,7 @@ export const getAllTickets = async (
 
     return {
       items,
-      pagination: buildPaginationMeta(
-        total,
-        pagination.page,
-        pagination.limit,
-      ),
+      pagination: buildPaginationMeta(total, pagination.page, pagination.limit),
     };
   } catch (error) {
     handleDatabaseError(error);
