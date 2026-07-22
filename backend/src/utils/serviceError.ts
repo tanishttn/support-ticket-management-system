@@ -1,7 +1,10 @@
 import mongoose from "mongoose";
 
 export class ServiceError extends Error {
-  constructor(message, statusCode = 500, errors = []) {
+  readonly statusCode: number;
+  readonly errors: string[];
+
+  constructor(message: string, statusCode = 500, errors: string[] = []) {
     super(message);
     this.name = "ServiceError";
     this.statusCode = statusCode;
@@ -9,13 +12,18 @@ export class ServiceError extends Error {
   }
 }
 
-export const handleDatabaseError = (error) => {
+export const handleDatabaseError = (error: unknown): never => {
   if (error instanceof ServiceError) {
     throw error;
   }
 
-  if (error?.code === 11000) {
-    const field = Object.keys(error.keyPattern ?? {})[0] ?? "field";
+  const mongoError = error as {
+    code?: number;
+    keyPattern?: Record<string, unknown>;
+  };
+
+  if (mongoError?.code === 11000) {
+    const field = Object.keys(mongoError.keyPattern ?? {})[0] ?? "field";
     throw new ServiceError("Duplicate value", 400, [
       `A record with this ${field} already exists`,
     ]);
@@ -35,7 +43,7 @@ export const handleDatabaseError = (error) => {
   throw new ServiceError("Database operation failed", 500);
 };
 
-export const assertValidObjectId = (id, fieldName = "id") => {
+export const assertValidObjectId = (id: string, fieldName = "id"): void => {
   if (!mongoose.Types.ObjectId.isValid(id)) {
     throw new ServiceError(`Invalid ${fieldName}`, 400, [
       `${fieldName} must be a valid identifier`,

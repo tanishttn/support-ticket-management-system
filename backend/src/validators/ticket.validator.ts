@@ -1,16 +1,16 @@
 import { body, param } from "express-validator";
 import { handleValidationErrors } from "../utils/validation";
 
-const PRIORITY_VALUES = ["LOW", "MEDIUM", "HIGH"];
-const STATUS_VALUES = ["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"];
+const PRIORITY_VALUES = ["LOW", "MEDIUM", "HIGH"] as const;
+const STATUS_VALUES = ["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"] as const;
 
-const PRIORITY_MAP = {
+const PRIORITY_MAP: Record<(typeof PRIORITY_VALUES)[number], string> = {
   LOW: "Low",
   MEDIUM: "Medium",
   HIGH: "High",
 };
 
-const STATUS_MAP = {
+const STATUS_MAP: Record<(typeof STATUS_VALUES)[number], string> = {
   OPEN: "Open",
   IN_PROGRESS: "In Progress",
   RESOLVED: "Resolved",
@@ -35,13 +35,18 @@ export const createTicketValidation = [
     .withMessage("Priority is required")
     .isIn(PRIORITY_VALUES)
     .withMessage(`Priority must be one of: ${PRIORITY_VALUES.join(", ")}`)
-    .customSanitizer((value) => PRIORITY_MAP[value] ?? value),
+    .customSanitizer(
+      (value: string) =>
+        PRIORITY_MAP[value as keyof typeof PRIORITY_MAP] ?? value,
+    ),
 
   body("status")
     .optional()
     .isIn(STATUS_VALUES)
     .withMessage(`Status must be one of: ${STATUS_VALUES.join(", ")}`)
-    .customSanitizer((value) => STATUS_MAP[value] ?? value),
+    .customSanitizer(
+      (value: string) => STATUS_MAP[value as keyof typeof STATUS_MAP] ?? value,
+    ),
 
   body("createdBy")
     .notEmpty()
@@ -78,12 +83,59 @@ export const updateTicketValidation = [
     .optional()
     .isIn(PRIORITY_VALUES)
     .withMessage(`Priority must be one of: ${PRIORITY_VALUES.join(", ")}`)
-    .customSanitizer((value) => PRIORITY_MAP[value] ?? value),
+    .customSanitizer(
+      (value: string) =>
+        PRIORITY_MAP[value as keyof typeof PRIORITY_MAP] ?? value,
+    ),
 
   body("assignedTo")
     .optional({ values: "null" })
     .isMongoId()
     .withMessage("assignedTo must be a valid id"),
 
+  handleValidationErrors,
+];
+
+const STATUS_UPDATE_VALUES = [
+  "OPEN",
+  "IN_PROGRESS",
+  "RESOLVED",
+  "CLOSED",
+  "CANCELLED",
+] as const;
+
+const STATUS_UPDATE_MAP: Record<(typeof STATUS_UPDATE_VALUES)[number], string> =
+  {
+    OPEN: "Open",
+    IN_PROGRESS: "In Progress",
+    RESOLVED: "Resolved",
+    CLOSED: "Closed",
+    CANCELLED: "Cancelled",
+  };
+
+export const updateTicketStatusValidation = [
+  param("id").isMongoId().withMessage("Ticket id must be a valid id"),
+
+  body("status")
+    .notEmpty()
+    .withMessage("Status is required")
+    .isIn(STATUS_UPDATE_VALUES)
+    .withMessage(`Status must be one of: ${STATUS_UPDATE_VALUES.join(", ")}`)
+    .customSanitizer(
+      (value: string) =>
+        STATUS_UPDATE_MAP[value as keyof typeof STATUS_UPDATE_MAP] ?? value,
+    ),
+
+  body("changedBy")
+    .notEmpty()
+    .withMessage("changedBy is required")
+    .isMongoId()
+    .withMessage("changedBy must be a valid id"),
+
+  handleValidationErrors,
+];
+
+export const ticketIdParamValidation = [
+  param("id").isMongoId().withMessage("Ticket id must be a valid id"),
   handleValidationErrors,
 ];

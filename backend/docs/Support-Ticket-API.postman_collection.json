@@ -1,0 +1,359 @@
+{
+  "info": {
+    "_postman_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "name": "Support Ticket Management API",
+    "description": "REST API collection for the Support Ticket Management System backend.\n\n## Setup\n1. Import `Local.postman_environment.json`\n2. Select the **Local** environment\n3. Use **Postman Desktop Agent** (required for localhost)\n4. Set `BASE_URL` to match your backend port (default: `http://localhost:5000`)\n5. Run **Create User** and **Create Ticket** first — they auto-save `userId` and `ticketId` variables\n\n## Auth\nNo authentication required.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "BASE_URL",
+      "value": "http://localhost:5000"
+    },
+    {
+      "key": "userId",
+      "value": ""
+    },
+    {
+      "key": "ticketId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/api/health",
+              "host": ["{{BASE_URL}}"],
+              "path": ["api", "health"]
+            },
+            "description": "Verify the API server is running."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "Create User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  if (body.data && body.data._id) {",
+                  "    pm.collectionVariables.set('userId', body.data._id);",
+                  "    pm.environment.set('userId', body.data._id);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Alice Johnson\",\n  \"email\": \"alice@example.com\",\n  \"role\": \"USER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/api/users",
+              "host": ["{{BASE_URL}}"],
+              "path": ["api", "users"]
+            },
+            "description": "Create a new user.\n\n**Role values:** `ADMIN`, `SUPPORT`, `USER`"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Users",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/api/users?search=alice&role=User",
+              "host": ["{{BASE_URL}}"],
+              "path": ["api", "users"],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "alice",
+                  "description": "Search by name or email (optional)"
+                },
+                {
+                  "key": "role",
+                  "value": "User",
+                  "description": "Filter by role: Admin, Support, User (optional)"
+                }
+              ]
+            },
+            "description": "Retrieve all users with optional search and role filters."
+          },
+          "response": []
+        },
+        {
+          "name": "Get User by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/api/users/{{userId}}",
+              "host": ["{{BASE_URL}}"],
+              "path": ["api", "users", "{{userId}}"]
+            },
+            "description": "Retrieve a single user by MongoDB ObjectId."
+          },
+          "response": []
+        },
+        {
+          "name": "Update User",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Alice J. Johnson\",\n  \"email\": \"alice.j@example.com\",\n  \"role\": \"SUPPORT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/api/users/{{userId}}",
+              "host": ["{{BASE_URL}}"],
+              "path": ["api", "users", "{{userId}}"]
+            },
+            "description": "Update an existing user. At least one field is required."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete User",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/api/users/{{userId}}",
+              "host": ["{{BASE_URL}}"],
+              "path": ["api", "users", "{{userId}}"]
+            },
+            "description": "Delete a user. Fails if the user is referenced by tickets, comments, or status history."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Tickets",
+      "item": [
+        {
+          "name": "Create Ticket",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  if (body.data && body.data._id) {",
+                  "    pm.collectionVariables.set('ticketId', body.data._id);",
+                  "    pm.environment.set('ticketId', body.data._id);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Unable to login\",\n  \"description\": \"Login page throws error after password reset\",\n  \"priority\": \"HIGH\",\n  \"createdBy\": \"{{userId}}\",\n  \"assignedTo\": \"{{userId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/api/tickets",
+              "host": ["{{BASE_URL}}"],
+              "path": ["api", "tickets"]
+            },
+            "description": "Create a new support ticket.\n\n**Priority values:** `LOW`, `MEDIUM`, `HIGH`\n\n**Note:** Run **Create User** first to populate `{{userId}}`."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Tickets",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/api/tickets?search=login&status=Open&priority=High",
+              "host": ["{{BASE_URL}}"],
+              "path": ["api", "tickets"],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "login",
+                  "description": "Search title and description (optional)"
+                },
+                {
+                  "key": "status",
+                  "value": "Open",
+                  "description": "Open | In Progress | Resolved | Closed | Cancelled (optional)"
+                },
+                {
+                  "key": "priority",
+                  "value": "High",
+                  "description": "Low | Medium | High (optional)"
+                }
+              ]
+            },
+            "description": "Retrieve all tickets with optional search, status, and priority filters."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Ticket Details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/api/tickets/{{ticketId}}",
+              "host": ["{{BASE_URL}}"],
+              "path": ["api", "tickets", "{{ticketId}}"]
+            },
+            "description": "Retrieve a single ticket by ID."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Ticket",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Updated login issue\",\n  \"description\": \"Updated description with more detail\",\n  \"priority\": \"MEDIUM\",\n  \"assignedTo\": \"{{userId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/api/tickets/{{ticketId}}",
+              "host": ["{{BASE_URL}}"],
+              "path": ["api", "tickets", "{{ticketId}}"]
+            },
+            "description": "Update ticket details. At least one field is required.\n\nSet `assignedTo` to `null` to unassign."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Ticket",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/api/tickets/{{ticketId}}",
+              "host": ["{{BASE_URL}}"],
+              "path": ["api", "tickets", "{{ticketId}}"]
+            },
+            "description": "Delete a ticket and its related comments and status history."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Comments",
+      "item": [
+        {
+          "name": "Add Comment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Looking into the issue\",\n  \"createdBy\": \"{{userId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/api/tickets/{{ticketId}}/comments",
+              "host": ["{{BASE_URL}}"],
+              "path": ["api", "tickets", "{{ticketId}}", "comments"]
+            },
+            "description": "Add a comment to a ticket.\n\n**Note:** Requires `{{ticketId}}` and `{{userId}}` — run Create User and Create Ticket first."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Comments",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/api/tickets/{{ticketId}}/comments",
+              "host": ["{{BASE_URL}}"],
+              "path": ["api", "tickets", "{{ticketId}}", "comments"]
+            },
+            "description": "Retrieve all comments for a ticket."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

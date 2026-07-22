@@ -1,6 +1,11 @@
+import type { NextFunction, Request, Response } from "express";
 import { validationResult } from "express-validator";
 
-export const handleValidationErrors = (req, res, next) => {
+export const handleValidationErrors = (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Response | void => {
   const errors = validationResult(req);
 
   if (!errors.isEmpty()) {
@@ -8,8 +13,8 @@ export const handleValidationErrors = (req, res, next) => {
       success: false,
       message: "Validation failed",
       errors: errors.array().map((error) => ({
-        field: error.path,
-        message: error.msg,
+        field: error.type === "field" ? error.path : "unknown",
+        message: error.msg as string,
       })),
     });
   }

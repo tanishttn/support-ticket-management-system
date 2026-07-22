@@ -88,4 +88,48 @@ describe("Ticket API", () => {
       expect(response.body.data).toHaveLength(0);
     });
   });
+
+  describe("PATCH /api/tickets/:id/status", () => {
+    it("should transition status from Open to In Progress", async () => {
+      const ticket: TestTicket = await createTestTicket(user);
+
+      const response = await request(app)
+        .patch(`/api/tickets/${ticket._id}/status`)
+        .send({
+          status: "IN_PROGRESS",
+          changedBy: user._id,
+        })
+        .expect(200);
+
+      expect(response.body.success).toBe(true);
+      expect(response.body.data.status).toBe("In Progress");
+    });
+
+    it("should reject invalid status transition", async () => {
+      const ticket: TestTicket = await createTestTicket(user);
+
+      const response = await request(app)
+        .patch(`/api/tickets/${ticket._id}/status`)
+        .send({
+          status: "CLOSED",
+          changedBy: user._id,
+        })
+        .expect(400);
+
+      expect(response.body.success).toBe(false);
+      expect(response.body.message).toBe("Invalid status transition");
+    });
+
+    it("should reject invalid ticket id", async () => {
+      const response = await request(app)
+        .patch("/api/tickets/invalid-id/status")
+        .send({
+          status: "IN_PROGRESS",
+          changedBy: user._id,
+        })
+        .expect(400);
+
+      expect(response.body.success).toBe(false);
+    });
+  });
 });

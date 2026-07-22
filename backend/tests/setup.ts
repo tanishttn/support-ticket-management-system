@@ -1,18 +1,23 @@
 import mongoose from "mongoose";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import { MongoMemoryReplSet } from "mongodb-memory-server";
 
-let mongoServer: MongoMemoryServer;
+let mongoReplSet: MongoMemoryReplSet;
 
 process.env.NODE_ENV = "test";
 
 beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create();
-  const mongoUri = mongoServer.getUri();
+  mongoReplSet = await MongoMemoryReplSet.create({
+    replSet: {
+      count: 1,
+      storageEngine: "wiredTiger",
+    },
+  });
 
+  const mongoUri = mongoReplSet.getUri();
   process.env.MONGO_URI = mongoUri;
 
   await mongoose.connect(mongoUri);
-});
+}, 120_000);
 
 afterEach(async () => {
   if (mongoose.connection.readyState !== 1) {
@@ -32,7 +37,7 @@ afterAll(async () => {
     await mongoose.connection.close();
   }
 
-  if (mongoServer) {
-    await mongoServer.stop();
+  if (mongoReplSet) {
+    await mongoReplSet.stop();
   }
 });

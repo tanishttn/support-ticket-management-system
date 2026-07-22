@@ -1,26 +1,17 @@
+import type { Request, Response } from "express";
 import * as ticketService from "../services/ticket.service";
 import {
   sendSuccess,
+  sendPaginatedSuccess,
   sendError,
   handleServiceError,
 } from "../utils/controllerHelpers";
+import { getQueryValue, getRouteParam } from "../utils/requestHelpers";
+import { getPaginationParams } from "../utils/paginationHelpers";
 
-export const createTicket = async (req, res) => {
+export const createTicket = async (req: Request, res: Response) => {
   try {
     const { title, description, priority, createdBy, assignedTo } = req.body;
-
-    const missingFields = [];
-
-    if (!title?.trim()) missingFields.push("title");
-    if (!description?.trim()) missingFields.push("description");
-    if (!priority) missingFields.push("priority");
-    if (!createdBy) missingFields.push("createdBy");
-
-    if (missingFields.length > 0) {
-      return sendError(res, 400, "Validation failed", [
-        `Missing required fields: ${missingFields.join(", ")}`,
-      ]);
-    }
 
     const ticket = await ticketService.createTicket({
       title,
@@ -36,31 +27,34 @@ export const createTicket = async (req, res) => {
   }
 };
 
-export const getTickets = async (req, res) => {
+export const getTickets = async (req: Request, res: Response) => {
   try {
-    const { search, status, priority } = req.query;
+    const pagination = getPaginationParams(req.query);
+    const result = await ticketService.getAllTickets(
+      {
+        search: getQueryValue(req.query.search),
+        status: getQueryValue(req.query.status),
+        priority: getQueryValue(req.query.priority),
+      },
+      pagination,
+    );
 
-    const tickets = await ticketService.getAllTickets({
-      search,
-      status,
-      priority,
-    });
-
-    return sendSuccess(res, 200, tickets);
+    return sendPaginatedSuccess(
+      res,
+      200,
+      result!.items,
+      result!.pagination,
+    );
   } catch (error) {
     return handleServiceError(error, res);
   }
 };
 
-export const getTicket = async (req, res) => {
+export const getTicket = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
 
-    if (!id) {
-      return sendError(res, 400, "Validation failed", ["Ticket id is required"]);
-    }
-
-    const ticket = await ticketService.getTicketById(id);
+    const ticket = await ticketService.getTicketById(getRouteParam(id!));
 
     return sendSuccess(res, 200, ticket);
   } catch (error) {
@@ -68,7 +62,7 @@ export const getTicket = async (req, res) => {
   }
 };
 
-export const updateTicket = async (req, res) => {
+export const updateTicket = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
 
@@ -87,7 +81,7 @@ export const updateTicket = async (req, res) => {
       ]);
     }
 
-    const ticket = await ticketService.updateTicket(id, {
+    const ticket = await ticketService.updateTicket(getRouteParam(id), {
       title,
       description,
       priority,
@@ -100,15 +94,27 @@ export const updateTicket = async (req, res) => {
   }
 };
 
-export const deleteTicket = async (req, res) => {
+export const updateTicketStatus = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { status, changedBy } = req.body;
+
+    const ticket = await ticketService.updateTicketStatus(getRouteParam(id!), {
+      status,
+      changedBy,
+    });
+
+    return sendSuccess(res, 200, ticket);
+  } catch (error) {
+    return handleServiceError(error, res);
+  }
+};
+
+export const deleteTicket = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
 
-    if (!id) {
-      return sendError(res, 400, "Validation failed", ["Ticket id is required"]);
-    }
-
-    await ticketService.deleteTicket(id);
+    await ticketService.deleteTicket(getRouteParam(id!));
 
     return res.status(204).send();
   } catch (error) {

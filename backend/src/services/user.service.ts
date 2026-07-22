@@ -2,37 +2,56 @@ import User from "../models/User";
 import Ticket from "../models/Ticket";
 import Comment from "../models/Comment";
 import StatusHistory from "../models/StatusHistory";
-import { USER_ROLES } from "../constants/enums";
+import { USER_ROLES, type UserRole } from "../constants/enums";
 import {
   ServiceError,
   handleDatabaseError,
   assertValidObjectId,
 } from "../utils/serviceError";
+import { buildSearchRegex } from "../utils/searchHelpers";
+import {
+  buildPaginationMeta,
+  type PaginationParams,
+} from "../utils/paginationHelpers";
 
-const ALLOWED_UPDATE_FIELDS = ["name", "email", "role"];
+type UserFilters = {
+  search?: string;
+  role?: string;
+};
 
-const buildUserQuery = (filters = {}) => {
-  const query = {};
+type CreateUserData = {
+  name: string;
+  email: string;
+  role: UserRole;
+};
+
+type UpdateUserData = Partial<CreateUserData>;
+
+const buildUserQuery = (filters: UserFilters = {}) => {
+  const query: {
+    role?: UserRole;
+    $or?: Array<{ name: RegExp } | { email: RegExp }>;
+  } = {};
 
   if (filters.role) {
-    if (!USER_ROLES.includes(filters.role)) {
+    if (!USER_ROLES.includes(filters.role as UserRole)) {
       throw new ServiceError("Invalid role filter", 400, [
         `Role must be one of: ${USER_ROLES.join(", ")}`,
       ]);
     }
 
-    query.role = filters.role;
+    query.role = filters.role as UserRole;
   }
 
   if (filters.search?.trim()) {
-    const searchRegex = new RegExp(filters.search.trim(), "i");
+    const searchRegex = buildSearchRegex(filters.search);
     query.$or = [{ name: searchRegex }, { email: searchRegex }];
   }
 
   return query;
 };
 
-const assertUserHasNoReferences = async (id) => {
+const assertUserHasNoReferences = async (id: string): Promise<void> => {
   const [createdTickets, assignedTickets, comments, statusChanges] =
     await Promise.all([
       Ticket.exists({ createdBy: id }),
@@ -48,7 +67,7 @@ const assertUserHasNoReferences = async (id) => {
   }
 };
 
-export const createUser = async (data) => {
+export const createUser = async (data: CreateUserData) => {
   try {
     const { name, email, role } = data;
 
@@ -64,17 +83,35 @@ export const createUser = async (data) => {
   }
 };
 
-export const getAllUsers = async (filters = {}) => {
+export const getAllUsers = async (
+  filters: UserFilters = {},
+  pagination: PaginationParams,
+) => {
   try {
     const query = buildUserQuery(filters);
 
-    return User.find(query).sort({ createdAt: -1 });
+    const [items, total] = await Promise.all([
+      User.find(query)
+        .sort({ createdAt: -1 })
+        .skip(pagination.skip)
+        .limit(pagination.limit),
+      User.countDocuments(query),
+    ]);
+
+    return {
+      items,
+      pagination: buildPaginationMeta(
+        total,
+        pagination.page,
+        pagination.limit,
+      ),
+    };
   } catch (error) {
     handleDatabaseError(error);
   }
 };
 
-export const getUserById = async (id) => {
+export const getUserById = async (id: string) => {
   try {
     assertValidObjectId(id, "user id");
 
@@ -92,16 +129,22 @@ export const getUserById = async (id) => {
   }
 };
 
-export const updateUser = async (id, data) => {
+export const updateUser = async (id: string, data: UpdateUserData) => {
   try {
     assertValidObjectId(id, "user id");
 
-    const updateData = {};
+    const updateData: Partial<CreateUserData> = {};
 
-    for (const field of ALLOWED_UPDATE_FIELDS) {
-      if (data[field] !== undefined) {
-        updateData[field] = data[field];
-      }
+    if (data.name !== undefined) {
+      updateData.name = data.name;
+    }
+
+    if (data.email !== undefined) {
+      updateData.email = data.email;
+    }
+
+    if (data.role !== undefined) {
+      updateData.role = data.role;
     }
 
     if (Object.keys(updateData).length === 0) {
@@ -127,7 +170,7 @@ export const updateUser = async (id, data) => {
   }
 };
 
-export const deleteUser = async (id) => {
+export const deleteUser = async (id: string) => {
   try {
     assertValidObjectId(id, "user id");
 

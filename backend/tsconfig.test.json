@@ -4,7 +4,8 @@
     "rootDir": ".",
     "noEmit": true,
     "allowJs": true,
-    "isolatedModules": true
+    "isolatedModules": true,
+    "types": ["jest", "node"]
   },
   "include": ["src/**/*", "tests/**/*"]
 }
