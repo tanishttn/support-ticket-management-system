@@ -1,17 +1,24 @@
 import Comment from "../models/Comment";
 import Ticket from "../models/Ticket";
-import User from "../models/User";
 import {
   ServiceError,
   handleDatabaseError,
   assertValidObjectId,
 } from "../utils/serviceError";
+import { assertUserExists } from "../utils/userHelpers";
+import {
+  buildPaginationMeta,
+  type PaginationParams,
+} from "../utils/paginationHelpers";
 
-const POPULATE_FIELDS = [
-  { path: "createdBy", select: "name email role" },
-];
+const POPULATE_FIELDS = [{ path: "createdBy", select: "name email role" }];
 
-const assertTicketExists = async (ticketId) => {
+type CreateCommentData = {
+  message: string;
+  createdBy: string;
+};
+
+const assertTicketExists = async (ticketId: string) => {
   assertValidObjectId(ticketId, "ticket id");
 
   const ticket = await Ticket.findById(ticketId).select("_id");
@@ -25,21 +32,10 @@ const assertTicketExists = async (ticketId) => {
   return ticket;
 };
 
-const assertUserExists = async (userId, fieldName = "createdBy") => {
-  assertValidObjectId(userId, fieldName);
-
-  const user = await User.findById(userId).select("_id");
-
-  if (!user) {
-    throw new ServiceError(`${fieldName} not found`, 404, [
-      `No user found for ${fieldName}`,
-    ]);
-  }
-
-  return user;
-};
-
-export const createComment = async (ticketId, data) => {
+export const createComment = async (
+  ticketId: string,
+  data: CreateCommentData,
+) => {
   try {
     const { message, createdBy } = data;
 
@@ -64,13 +60,32 @@ export const createComment = async (ticketId, data) => {
   }
 };
 
-export const getCommentsByTicketId = async (ticketId) => {
+export const getCommentsByTicketId = async (
+  ticketId: string,
+  pagination: PaginationParams,
+) => {
   try {
     await assertTicketExists(ticketId);
 
-    return Comment.find({ ticketId })
-      .populate(POPULATE_FIELDS)
-      .sort({ createdAt: 1 });
+    const query = { ticketId };
+
+    const [items, total] = await Promise.all([
+      Comment.find(query)
+        .populate(POPULATE_FIELDS)
+        .sort({ createdAt: 1 })
+        .skip(pagination.skip)
+        .limit(pagination.limit),
+      Comment.countDocuments(query),
+    ]);
+
+    return {
+      items,
+      pagination: buildPaginationMeta(
+        total,
+        pagination.page,
+        pagination.limit,
+      ),
+    };
   } catch (error) {
     handleDatabaseError(error);
   }
