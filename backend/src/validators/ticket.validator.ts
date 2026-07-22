@@ -2,19 +2,11 @@ import { body, param } from "express-validator";
 import { handleValidationErrors } from "../utils/validation";
 
 const PRIORITY_VALUES = ["LOW", "MEDIUM", "HIGH"] as const;
-const STATUS_VALUES = ["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"] as const;
 
 const PRIORITY_MAP: Record<(typeof PRIORITY_VALUES)[number], string> = {
   LOW: "Low",
   MEDIUM: "Medium",
   HIGH: "High",
-};
-
-const STATUS_MAP: Record<(typeof STATUS_VALUES)[number], string> = {
-  OPEN: "Open",
-  IN_PROGRESS: "In Progress",
-  RESOLVED: "Resolved",
-  CLOSED: "Closed",
 };
 
 export const createTicketValidation = [
@@ -41,12 +33,16 @@ export const createTicketValidation = [
     ),
 
   body("status")
-    .optional()
-    .isIn(STATUS_VALUES)
-    .withMessage(`Status must be one of: ${STATUS_VALUES.join(", ")}`)
-    .customSanitizer(
-      (value: string) => STATUS_MAP[value as keyof typeof STATUS_MAP] ?? value,
-    ),
+    .optional({ values: "null" })
+    .custom((value) => {
+      if (value !== undefined && value !== null && value !== "") {
+        throw new Error(
+          "Status cannot be set directly when creating a ticket",
+        );
+      }
+
+      return true;
+    }),
 
   body("createdBy")
     .notEmpty()
@@ -92,6 +88,18 @@ export const updateTicketValidation = [
     .optional({ values: "null" })
     .isMongoId()
     .withMessage("assignedTo must be a valid id"),
+
+  body("status")
+    .optional({ values: "null" })
+    .custom((value) => {
+      if (value !== undefined && value !== null && value !== "") {
+        throw new Error(
+          "Use PATCH /api/tickets/:id/status to update ticket status",
+        );
+      }
+
+      return true;
+    }),
 
   handleValidationErrors,
 ];

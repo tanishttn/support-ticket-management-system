@@ -1,5 +1,7 @@
 import request from "supertest";
 import app from "../../src/app";
+import Ticket from "../../src/models/Ticket";
+import StatusHistory from "../../src/models/StatusHistory";
 
 export interface TestUser {
   _id: string;
@@ -16,6 +18,13 @@ export interface TestTicket {
   status: string;
   createdBy: TestUser;
 }
+
+export type TicketStatusInput =
+  | "OPEN"
+  | "IN_PROGRESS"
+  | "RESOLVED"
+  | "CLOSED"
+  | "CANCELLED";
 
 export const createTestUser = async (
   overrides: Record<string, string> = {},
@@ -51,6 +60,61 @@ export const createTestTicket = async (
     .expect(201);
 
   return response.body.data;
+};
+
+export const patchTicketStatus = (
+  ticketId: string,
+  status: TicketStatusInput,
+  changedBy: string,
+) =>
+  request(app)
+    .patch(`/api/tickets/${ticketId}/status`)
+    .send({ status, changedBy });
+
+export const getTicketStatusFromDb = async (
+  ticketId: string,
+): Promise<string> => {
+  const ticket = await Ticket.findById(ticketId).select("status");
+
+  if (!ticket) {
+    throw new Error("Ticket not found in database");
+  }
+
+  return ticket.status;
+};
+
+export const getStatusHistoryCount = async (ticketId: string): Promise<number> =>
+  StatusHistory.countDocuments({ ticketId });
+
+export const getLatestStatusHistory = async (ticketId: string) => {
+  const entry = await StatusHistory.findOne({ ticketId })
+    .sort({ createdAt: -1 })
+    .lean();
+
+  return entry;
+};
+
+export const advanceTicketToInProgress = async (
+  ticketId: string,
+  changedBy: string,
+) => {
+  await patchTicketStatus(ticketId, "IN_PROGRESS", changedBy).expect(200);
+};
+
+export const advanceTicketToResolved = async (
+  ticketId: string,
+  changedBy: string,
+) => {
+  await advanceTicketToInProgress(ticketId, changedBy);
+  await patchTicketStatus(ticketId, "RESOLVED", changedBy).expect(200);
+};
+
+export const advanceTicketToClosed = async (
+  ticketId: string,
+  changedBy: string,
+) => {
+  await advanceTicketToResolved(ticketId, changedBy);
+  await patchTicketStatus(ticketId, "CLOSED", changedBy).expect(200);
 };
 
 export { app, request };

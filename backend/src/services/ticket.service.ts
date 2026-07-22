@@ -8,6 +8,7 @@ import {
   type TicketPriority,
   type TicketStatus,
 } from "../constants/enums";
+import { isValidStatusTransition } from "../constants/statusTransitions";
 import {
   ServiceError,
   handleDatabaseError,
@@ -27,14 +28,6 @@ const ALLOWED_UPDATE_FIELDS = [
   "assignedTo",
 ] as const;
 
-const ALLOWED_STATUS_TRANSITIONS: Record<TicketStatus, TicketStatus[]> = {
-  Open: ["In Progress", "Cancelled"],
-  "In Progress": ["Resolved", "Cancelled"],
-  Resolved: ["Closed"],
-  Closed: [],
-  Cancelled: [],
-};
-
 const POPULATE_FIELDS = [
   { path: "createdBy", select: "name email role" },
   { path: "assignedTo", select: "name email role" },
@@ -50,7 +43,6 @@ type CreateTicketData = {
   title: string;
   description: string;
   priority: TicketPriority;
-  status?: TicketStatus;
   createdBy: string;
   assignedTo?: string;
 };
@@ -104,17 +96,11 @@ const buildTicketQuery = (filters: TicketFilters = {}) => {
 
 export const createTicket = async (data: CreateTicketData) => {
   try {
-    const { title, description, priority, status, createdBy, assignedTo } = data;
+    const { title, description, priority, createdBy, assignedTo } = data;
 
     if (!title || !description || !priority || !createdBy) {
       throw new ServiceError("Missing required fields", 400, [
         "title, description, priority, and createdBy are required",
-      ]);
-    }
-
-    if (status && !TICKET_STATUSES.includes(status)) {
-      throw new ServiceError("Invalid status", 400, [
-        `Status must be one of: ${TICKET_STATUSES.join(", ")}`,
       ]);
     }
 
@@ -129,7 +115,6 @@ export const createTicket = async (data: CreateTicketData) => {
       description,
       priority,
       createdBy,
-      ...(status && { status }),
       ...(assignedTo && { assignedTo }),
     });
 
@@ -157,11 +142,7 @@ export const getAllTickets = async (
 
     return {
       items,
-      pagination: buildPaginationMeta(
-        total,
-        pagination.page,
-        pagination.limit,
-      ),
+      pagination: buildPaginationMeta(total, pagination.page, pagination.limit),
     };
   } catch (error) {
     handleDatabaseError(error);
@@ -268,9 +249,7 @@ export const updateTicketStatus = async (
         ]);
       }
 
-      const allowedTransitions = ALLOWED_STATUS_TRANSITIONS[ticket.status] ?? [];
-
-      if (!allowedTransitions.includes(status)) {
+      if (!isValidStatusTransition(ticket.status, status)) {
         throw new ServiceError("Invalid status transition", 400, [
           `Cannot transition from ${ticket.status} to ${status}`,
         ]);
