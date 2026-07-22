@@ -90,3 +90,56 @@ Only create files.
 Do not implement business logic yet.
 
 # prompt 4
+Create a reusable API client for the frontend.
+
+Requirements:
+
+Create:
+
+src/api/
+  client.ts
+  ticketApi.ts
+  userApi.ts
+  commentApi.ts
+
+
+client.ts:
+- Configure base API URL
+- Handle HTTP requests
+- Handle errors consistently
+
+
+ticketApi.ts:
+Implement:
+
+- createTicket()
+- getTickets()
+- getTicketById()
+- updateTicket()
+- deleteTicket()
+
+
+Do not create UI components yet.
+
+# prompt 5
+Implement the Ticket List feature using the existing frontend architecture.
+
+Requirements:
+
+- Fetch tickets using the API layer.
+- Display ticket title.
+- Display description.
+- Display priority.
+- Display status.
+- Display created date.
+- Show loading state.
+- Show empty state.
+- Show API error state.
+- Add a "Create Ticket" button.
+- Add navigation to the ticket details page.
+
+Use existing reusable UI components where possible.
+
+Do not introduce a new state management library.
+
+Do not modify unrelated features.
