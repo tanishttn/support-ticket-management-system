@@ -1,0 +1,3 @@
+export const TICKET_TITLE_MIN_LENGTH = 5;
+export const TICKET_TITLE_MAX_LENGTH = 200;
+export const TICKET_DESCRIPTION_MAX_LENGTH = 5000;

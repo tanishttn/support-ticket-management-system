@@ -17,8 +17,10 @@ export function TicketComments({
     error,
     submitting,
     submitError,
+    submitSuccess,
     fetchComments,
     addComment,
+    clearSubmitFeedback,
   } = useTicketComments(ticketId, preferredAuthorId);
 
   return (
@@ -58,7 +60,9 @@ export function TicketComments({
         <CommentForm
           submitting={submitting}
           error={submitError}
+          success={submitSuccess}
           onSubmit={addComment}
+          onClearFeedback={clearSubmitFeedback}
         />
       ) : null}
     </section>

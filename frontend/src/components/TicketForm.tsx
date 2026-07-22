@@ -1,8 +1,14 @@
 import { type FormEvent, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ApiError, type FieldValidationError } from "../api/client";
+import { ApiError, getErrorMessage } from "../api/client";
 import type { Ticket, TicketPriorityInput } from "../api/ticketApi";
 import { useCreateTicket } from "../hooks/useCreateTicket";
+import {
+  mapApiFieldErrors,
+  PRIORITY_OPTIONS,
+  validateTicketFields,
+  type TicketFieldErrors,
+} from "../utils/validation";
 
 export type TicketFormValues = {
   title: string;
@@ -15,64 +21,13 @@ type TicketFormProps = {
   onSuccess?: (ticket: Ticket) => void;
 };
 
-type FieldErrors = Partial<Record<keyof TicketFormValues, string>>;
-
-const PRIORITY_OPTIONS: { value: TicketPriorityInput; label: string }[] = [
-  { value: "LOW", label: "Low" },
-  { value: "MEDIUM", label: "Medium" },
-  { value: "HIGH", label: "High" },
-];
-
 const defaultValues: TicketFormValues = {
   title: "",
   description: "",
   priority: "MEDIUM",
 };
 
-function mapApiFieldErrors(errors: ApiError["errors"]): FieldErrors {
-  const mapped: FieldErrors = {};
-
-  for (const error of errors) {
-    if (typeof error === "string") {
-      continue;
-    }
-
-    const fieldError = error as FieldValidationError;
-    if (fieldError.field in mapped) {
-      continue;
-    }
-
-    mapped[fieldError.field as keyof TicketFormValues] = fieldError.message;
-  }
-
-  return mapped;
-}
-
-function validateForm(values: TicketFormValues): FieldErrors {
-  const errors: FieldErrors = {};
-  const title = values.title.trim();
-  const description = values.description.trim();
-
-  if (!title) {
-    errors.title = "Title is required";
-  } else if (title.length < 5) {
-    errors.title = "Title must be at least 5 characters";
-  } else if (title.length > 200) {
-    errors.title = "Title must be at most 200 characters";
-  }
-
-  if (!description) {
-    errors.description = "Description is required";
-  } else if (description.length > 5000) {
-    errors.description = "Description must be at most 5000 characters";
-  }
-
-  if (!values.priority) {
-    errors.priority = "Priority is required";
-  }
-
-  return errors;
-}
+const TICKET_FORM_FIELDS = ["title", "description", "priority"] as const;
 
 export function TicketForm({ onCancel, onSuccess }: TicketFormProps) {
   const navigate = useNavigate();
@@ -81,7 +36,7 @@ export function TicketForm({ onCancel, onSuccess }: TicketFormProps) {
 
   const [values, setValues] = useState<TicketFormValues>(defaultValues);
   const [submitting, setSubmitting] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [fieldErrors, setFieldErrors] = useState<TicketFieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
@@ -107,7 +62,7 @@ export function TicketForm({ onCancel, onSuccess }: TicketFormProps) {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    const validationErrors = validateForm(values);
+    const validationErrors = validateTicketFields(values);
     if (Object.keys(validationErrors).length > 0) {
       setFieldErrors(validationErrors);
       setFormError("Please fix the highlighted fields.");
@@ -144,9 +99,11 @@ export function TicketForm({ onCancel, onSuccess }: TicketFormProps) {
     } catch (error) {
       if (error instanceof ApiError) {
         setFormError(error.message);
-        setFieldErrors(mapApiFieldErrors(error.errors));
+        setFieldErrors(
+          mapApiFieldErrors(error.errors, TICKET_FORM_FIELDS),
+        );
       } else {
-        setFormError("Failed to create ticket.");
+        setFormError(getErrorMessage(error, "Failed to create ticket."));
       }
     } finally {
       setSubmitting(false);

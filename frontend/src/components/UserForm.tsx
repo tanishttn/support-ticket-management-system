@@ -1,8 +1,9 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ApiError, type FieldValidationError } from "../api/client";
+import { ApiError, getErrorMessage } from "../api/client";
 import type { User, UserRoleInput } from "../api/userApi";
 import { ROLE_OPTIONS } from "../utils/userRole";
+import { mapApiFieldErrors } from "../utils/validation";
 
 export type UserFormValues = {
   name: string;
@@ -27,24 +28,7 @@ const defaultValues: UserFormValues = {
   role: "USER",
 };
 
-function mapApiFieldErrors(errors: ApiError["errors"]): FieldErrors {
-  const mapped: FieldErrors = {};
-
-  for (const error of errors) {
-    if (typeof error === "string") {
-      continue;
-    }
-
-    const fieldError = error as FieldValidationError;
-    if (fieldError.field in mapped) {
-      continue;
-    }
-
-    mapped[fieldError.field as keyof UserFormValues] = fieldError.message;
-  }
-
-  return mapped;
-}
+const USER_FORM_FIELDS = ["name", "email", "role"] as const;
 
 function validateForm(values: UserFormValues): FieldErrors {
   const errors: FieldErrors = {};
@@ -139,9 +123,9 @@ export function UserForm({
     } catch (error) {
       if (error instanceof ApiError) {
         setFormError(error.message);
-        setFieldErrors(mapApiFieldErrors(error.errors));
+        setFieldErrors(mapApiFieldErrors(error.errors, USER_FORM_FIELDS));
       } else {
-        setFormError("Failed to save user.");
+        setFormError(getErrorMessage(error, "Failed to save user."));
       }
     } finally {
       setSubmitting(false);

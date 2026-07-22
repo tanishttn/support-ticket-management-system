@@ -6,7 +6,7 @@ import { TicketFilters } from "../components/TicketFilters";
 import { useTickets } from "../hooks/useTickets";
 
 export function Tickets() {
-  const { tickets, loading, error, params, setParams, fetchTickets } =
+  const { tickets, loading, refetching, error, params, setParams, fetchTickets } =
     useTickets();
 
   const [searchInput, setSearchInput] = useState(params.search ?? "");
@@ -26,6 +26,9 @@ export function Tickets() {
   }, [searchInput, statusFilter, setParams]);
 
   const hasActiveFilters = Boolean(searchInput.trim() || statusFilter);
+  const showInitialLoading = loading && tickets.length === 0 && !error;
+  const showList = !showInitialLoading && !error && tickets.length > 0;
+  const showEmpty = !showInitialLoading && !error && tickets.length === 0;
 
   return (
     <section className="page">
@@ -46,13 +49,19 @@ export function Tickets() {
         onStatusChange={setStatusFilter}
       />
 
-      {loading ? (
+      {refetching ? (
+        <p className="state-message state-message-muted" role="status" aria-live="polite">
+          Updating results...
+        </p>
+      ) : null}
+
+      {showInitialLoading ? (
         <p className="state-message" role="status" aria-live="polite">
           Loading tickets...
         </p>
       ) : null}
 
-      {!loading && error ? (
+      {!showInitialLoading && error ? (
         <div className="error-state">
           <p className="state-message error" role="alert">
             {error}
@@ -67,7 +76,7 @@ export function Tickets() {
         </div>
       ) : null}
 
-      {!loading && !error && tickets.length === 0 ? (
+      {showEmpty ? (
         <div className="empty-state">
           <p className="state-message">
             {hasActiveFilters
@@ -82,8 +91,8 @@ export function Tickets() {
         </div>
       ) : null}
 
-      {!loading && !error && tickets.length > 0 ? (
-        <div className="ticket-list">
+      {showList ? (
+        <div className={`ticket-list${refetching ? " ticket-list-dimmed" : ""}`}>
           {tickets.map((ticket) => (
             <TicketCard key={ticket._id} ticket={ticket} />
           ))}

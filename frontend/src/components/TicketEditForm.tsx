@@ -1,6 +1,11 @@
 import { type FormEvent, useEffect, useState } from "react";
 import type { TicketPriorityInput } from "../api/ticketApi";
 import type { User } from "../api/userApi";
+import {
+  mergeFieldErrors,
+  PRIORITY_OPTIONS,
+  validateTicketFields,
+} from "../utils/validation";
 
 export type TicketEditFormValues = {
   title: string;
@@ -13,33 +18,48 @@ type TicketEditFormProps = {
   initialValues: TicketEditFormValues;
   users: User[];
   submitting?: boolean;
+  error?: string | null;
   fieldErrors?: Partial<Record<keyof TicketEditFormValues, string>>;
   onSubmit: (values: TicketEditFormValues) => Promise<void>;
   onCancel: () => void;
 };
 
-const PRIORITY_OPTIONS: { value: TicketPriorityInput; label: string }[] = [
-  { value: "LOW", label: "Low" },
-  { value: "MEDIUM", label: "Medium" },
-  { value: "HIGH", label: "High" },
-];
-
 export function TicketEditForm({
   initialValues,
   users,
   submitting = false,
-  fieldErrors = {},
+  error = null,
+  fieldErrors: apiFieldErrors = {},
   onSubmit,
   onCancel,
 }: TicketEditFormProps) {
   const [values, setValues] = useState<TicketEditFormValues>(initialValues);
+  const [clientFieldErrors, setClientFieldErrors] = useState<
+    Partial<Record<keyof TicketEditFormValues, string>>
+  >({});
+  const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
     setValues(initialValues);
   }, [initialValues]);
 
+  const displayedFieldErrors = mergeFieldErrors<keyof TicketEditFormValues>(
+    apiFieldErrors,
+    clientFieldErrors,
+  );
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+
+    const validationErrors = validateTicketFields(values);
+    if (Object.keys(validationErrors).length > 0) {
+      setClientFieldErrors(validationErrors);
+      setFormError("Please fix the highlighted fields.");
+      return;
+    }
+
+    setClientFieldErrors({});
+    setFormError(null);
     await onSubmit(values);
   };
 
@@ -48,10 +68,20 @@ export function TicketEditForm({
     value: TicketEditFormValues[K],
   ) => {
     setValues((current) => ({ ...current, [field]: value }));
+    setClientFieldErrors((current) => ({ ...current, [field]: undefined }));
+    setFormError(null);
   };
 
+  const displayedError = error ?? formError;
+
   return (
-    <form className="ticket-form" onSubmit={handleSubmit}>
+    <form className="ticket-form" onSubmit={handleSubmit} noValidate>
+      {displayedError ? (
+        <p className="state-message error" role="alert">
+          {displayedError}
+        </p>
+      ) : null}
+
       <div className="form-field">
         <label htmlFor="edit-title">Title</label>
         <input
@@ -59,12 +89,13 @@ export function TicketEditForm({
           type="text"
           value={values.title}
           onChange={(event) => updateField("title", event.target.value)}
-          required
-          minLength={5}
           maxLength={200}
+          required
+          disabled={submitting}
+          aria-invalid={Boolean(displayedFieldErrors.title)}
         />
-        {fieldErrors.title ? (
-          <p className="field-error">{fieldErrors.title}</p>
+        {displayedFieldErrors.title ? (
+          <p className="field-error">{displayedFieldErrors.title}</p>
         ) : null}
       </div>
 
@@ -77,9 +108,11 @@ export function TicketEditForm({
           required
           rows={5}
           maxLength={5000}
+          disabled={submitting}
+          aria-invalid={Boolean(displayedFieldErrors.description)}
         />
-        {fieldErrors.description ? (
-          <p className="field-error">{fieldErrors.description}</p>
+        {displayedFieldErrors.description ? (
+          <p className="field-error">{displayedFieldErrors.description}</p>
         ) : null}
       </div>
 
@@ -91,6 +124,8 @@ export function TicketEditForm({
           onChange={(event) =>
             updateField("priority", event.target.value as TicketPriorityInput)
           }
+          disabled={submitting}
+          aria-invalid={Boolean(displayedFieldErrors.priority)}
         >
           {PRIORITY_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
@@ -98,8 +133,8 @@ export function TicketEditForm({
             </option>
           ))}
         </select>
-        {fieldErrors.priority ? (
-          <p className="field-error">{fieldErrors.priority}</p>
+        {displayedFieldErrors.priority ? (
+          <p className="field-error">{displayedFieldErrors.priority}</p>
         ) : null}
       </div>
 
@@ -109,6 +144,8 @@ export function TicketEditForm({
           id="edit-assignedTo"
           value={values.assignedTo}
           onChange={(event) => updateField("assignedTo", event.target.value)}
+          disabled={submitting}
+          aria-invalid={Boolean(displayedFieldErrors.assignedTo)}
         >
           <option value="">Unassigned</option>
           {users.map((user) => (
@@ -117,8 +154,8 @@ export function TicketEditForm({
             </option>
           ))}
         </select>
-        {fieldErrors.assignedTo ? (
-          <p className="field-error">{fieldErrors.assignedTo}</p>
+        {displayedFieldErrors.assignedTo ? (
+          <p className="field-error">{displayedFieldErrors.assignedTo}</p>
         ) : null}
       </div>
 

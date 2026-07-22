@@ -1,12 +1,9 @@
-import type { TicketStatus, TicketStatusInput } from "../api/types";
+export {
+  ALLOWED_STATUS_TRANSITIONS,
+  getAllowedNextStatuses as getNextStatuses,
+} from "@shared/statusTransitions";
 
-export const ALLOWED_STATUS_TRANSITIONS: Record<TicketStatus, TicketStatus[]> = {
-  Open: ["In Progress", "Cancelled"],
-  "In Progress": ["Resolved", "Cancelled"],
-  Resolved: ["Closed"],
-  Closed: [],
-  Cancelled: [],
-};
+import type { TicketStatus, TicketStatusInput } from "../api/types";
 
 export const STATUS_TO_INPUT: Record<TicketStatus, TicketStatusInput> = {
   Open: "OPEN",
@@ -15,7 +12,3 @@ export const STATUS_TO_INPUT: Record<TicketStatus, TicketStatusInput> = {
   Closed: "CLOSED",
   Cancelled: "CANCELLED",
 };
-
-export function getNextStatuses(status: TicketStatus): TicketStatus[] {
-  return ALLOWED_STATUS_TRANSITIONS[status] ?? [];
-}

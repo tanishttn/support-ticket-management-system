@@ -117,4 +117,16 @@ export const advanceTicketToClosed = async (
   await patchTicketStatus(ticketId, "CLOSED", changedBy).expect(200);
 };
 
+export const advanceTicketToCancelled = async (
+  ticketId: string,
+  changedBy: string,
+  from: "open" | "in_progress" = "open",
+) => {
+  if (from === "in_progress") {
+    await advanceTicketToInProgress(ticketId, changedBy);
+  }
+
+  await patchTicketStatus(ticketId, "CANCELLED", changedBy).expect(200);
+};
+
 export { app, request };

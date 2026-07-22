@@ -1,4 +1,9 @@
 import {
+  ALLOWED_STATUS_TRANSITIONS as SHARED_TRANSITIONS,
+  getAllowedNextStatuses as sharedGetAllowedNextStatuses,
+  isValidStatusTransition as sharedIsValidStatusTransition,
+} from "../../shared/statusTransitions";
+import {
   ALLOWED_STATUS_TRANSITIONS,
   getAllowedNextStatuses,
   isValidStatusTransition,
@@ -6,6 +11,12 @@ import {
 import { TICKET_STATUSES } from "../src/constants/enums";
 
 describe("statusTransitions", () => {
+  it("keeps backend and shared transition maps in sync", () => {
+    expect(ALLOWED_STATUS_TRANSITIONS).toEqual(SHARED_TRANSITIONS);
+    expect(getAllowedNextStatuses).toBe(sharedGetAllowedNextStatuses);
+    expect(isValidStatusTransition).toBe(sharedIsValidStatusTransition);
+  });
+
   it("defines exactly the assignment-required valid transitions", () => {
     expect(ALLOWED_STATUS_TRANSITIONS.Open).toEqual([
       "In Progress",

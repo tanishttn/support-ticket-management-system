@@ -1,4 +1,9 @@
 import { body, param } from "express-validator";
+import {
+  TICKET_DESCRIPTION_MAX_LENGTH,
+  TICKET_TITLE_MAX_LENGTH,
+  TICKET_TITLE_MIN_LENGTH,
+} from "../../../shared/ticketValidation";
 import { handleValidationErrors } from "../utils/validation";
 
 const PRIORITY_VALUES = ["LOW", "MEDIUM", "HIGH"] as const;
@@ -14,13 +19,19 @@ export const createTicketValidation = [
     .trim()
     .notEmpty()
     .withMessage("Title is required")
-    .isLength({ min: 5 })
-    .withMessage("Title must be at least 5 characters"),
+    .isLength({ min: TICKET_TITLE_MIN_LENGTH, max: TICKET_TITLE_MAX_LENGTH })
+    .withMessage(
+      `Title must be between ${TICKET_TITLE_MIN_LENGTH} and ${TICKET_TITLE_MAX_LENGTH} characters`,
+    ),
 
   body("description")
     .trim()
     .notEmpty()
-    .withMessage("Description is required"),
+    .withMessage("Description is required")
+    .isLength({ max: TICKET_DESCRIPTION_MAX_LENGTH })
+    .withMessage(
+      `Description must be at most ${TICKET_DESCRIPTION_MAX_LENGTH} characters`,
+    ),
 
   body("priority")
     .notEmpty()
@@ -66,14 +77,20 @@ export const updateTicketValidation = [
     .trim()
     .notEmpty()
     .withMessage("Title cannot be empty")
-    .isLength({ min: 5 })
-    .withMessage("Title must be at least 5 characters"),
+    .isLength({ min: TICKET_TITLE_MIN_LENGTH, max: TICKET_TITLE_MAX_LENGTH })
+    .withMessage(
+      `Title must be between ${TICKET_TITLE_MIN_LENGTH} and ${TICKET_TITLE_MAX_LENGTH} characters`,
+    ),
 
   body("description")
     .optional()
     .trim()
     .notEmpty()
-    .withMessage("Description cannot be empty"),
+    .withMessage("Description cannot be empty")
+    .isLength({ max: TICKET_DESCRIPTION_MAX_LENGTH })
+    .withMessage(
+      `Description must be at most ${TICKET_DESCRIPTION_MAX_LENGTH} characters`,
+    ),
 
   body("priority")
     .optional()

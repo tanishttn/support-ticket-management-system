@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ApiError } from "../api/client";
+import { ApiError, getErrorMessage } from "../api/client";
 import {
   deleteUser as deleteUserApi,
   getUserById,
@@ -40,9 +40,7 @@ export function useUserDetails(userId: string | undefined) {
         setNotFound(true);
         setError("User not found.");
       } else {
-        const message =
-          err instanceof ApiError ? err.message : "Failed to load user.";
-        setError(message);
+        setError(getErrorMessage(err, "Failed to load user."));
       }
     } finally {
       setLoading(false);
@@ -77,9 +75,7 @@ export function useUserDetails(userId: string | undefined) {
     try {
       await deleteUserApi(user._id);
     } catch (err) {
-      const message =
-        err instanceof ApiError ? err.message : "Failed to delete user.";
-      setDeleteError(message);
+      setDeleteError(getErrorMessage(err, "Failed to delete user."));
       throw err;
     } finally {
       setDeleting(false);

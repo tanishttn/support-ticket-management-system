@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { ApiError } from "../api/client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { getErrorMessage } from "../api/client";
 import {
   createTicket as createTicketApi,
   deleteTicket as deleteTicketApi,
@@ -14,23 +14,30 @@ import {
 export function useTickets(initialParams?: GetTicketsParams) {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refetching, setRefetching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [params, setParams] = useState<GetTicketsParams>(initialParams ?? {});
+  const hasLoadedOnceRef = useRef(false);
 
   const fetchTickets = useCallback(async () => {
-    setLoading(true);
     setError(null);
+
+    if (hasLoadedOnceRef.current) {
+      setRefetching(true);
+    } else {
+      setLoading(true);
+    }
 
     try {
       const result = await getTickets(params);
       setTickets(result.items);
+      hasLoadedOnceRef.current = true;
     } catch (err) {
-      const message =
-        err instanceof ApiError ? err.message : "Failed to load tickets";
-      setError(message);
+      setError(getErrorMessage(err, "Failed to load tickets."));
       setTickets([]);
     } finally {
       setLoading(false);
+      setRefetching(false);
     }
   }, [params]);
 
@@ -67,6 +74,7 @@ export function useTickets(initialParams?: GetTicketsParams) {
   return {
     tickets,
     loading,
+    refetching,
     error,
     params,
     setParams,

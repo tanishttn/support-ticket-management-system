@@ -3,6 +3,7 @@ import Ticket from "../models/Ticket";
 import Comment from "../models/Comment";
 import StatusHistory from "../models/StatusHistory";
 import { USER_ROLES, type UserRole } from "../constants/enums";
+import { fieldError } from "../types/apiErrors";
 import {
   ServiceError,
   handleDatabaseError,
@@ -36,7 +37,7 @@ const buildUserQuery = (filters: UserFilters = {}) => {
   if (filters.role) {
     if (!USER_ROLES.includes(filters.role as UserRole)) {
       throw new ServiceError("Invalid role filter", 400, [
-        `Role must be one of: ${USER_ROLES.join(", ")}`,
+        fieldError("role", `Role must be one of: ${USER_ROLES.join(", ")}`),
       ]);
     }
 
@@ -62,7 +63,10 @@ const assertUserHasNoReferences = async (id: string): Promise<void> => {
 
   if (createdTickets || assignedTickets || comments || statusChanges) {
     throw new ServiceError("User cannot be deleted", 400, [
-      "User is referenced by tickets, comments, or status history",
+      fieldError(
+        "unknown",
+        "User is referenced by tickets, comments, or status history",
+      ),
     ]);
   }
 };
@@ -73,7 +77,7 @@ export const createUser = async (data: CreateUserData) => {
 
     if (!name || !email || !role) {
       throw new ServiceError("Missing required fields", 400, [
-        "name, email, and role are required",
+        fieldError("unknown", "name, email, and role are required"),
       ]);
     }
 
@@ -119,7 +123,7 @@ export const getUserById = async (id: string) => {
 
     if (!user) {
       throw new ServiceError("User not found", 404, [
-        "No user found with the provided id",
+        fieldError("id", "No user found with the provided id"),
       ]);
     }
 
@@ -149,7 +153,7 @@ export const updateUser = async (id: string, data: UpdateUserData) => {
 
     if (Object.keys(updateData).length === 0) {
       throw new ServiceError("No valid fields provided for update", 400, [
-        "Provide at least one of: name, email, role",
+        fieldError("unknown", "Provide at least one of: name, email, role"),
       ]);
     }
 
@@ -160,7 +164,7 @@ export const updateUser = async (id: string, data: UpdateUserData) => {
 
     if (!user) {
       throw new ServiceError("User not found", 404, [
-        "No user found with the provided id",
+        fieldError("id", "No user found with the provided id"),
       ]);
     }
 
@@ -178,7 +182,7 @@ export const deleteUser = async (id: string) => {
 
     if (!user) {
       throw new ServiceError("User not found", 404, [
-        "No user found with the provided id",
+        fieldError("id", "No user found with the provided id"),
       ]);
     }
 

@@ -10,8 +10,10 @@ import {
   advanceTicketToInProgress,
   advanceTicketToResolved,
   advanceTicketToClosed,
+  advanceTicketToCancelled,
   TestUser,
   TestTicket,
+  TicketStatusInput,
 } from "./helpers/testData";
 
 describe("Ticket API", () => {
@@ -64,10 +66,29 @@ describe("Ticket API", () => {
         ]),
       );
     });
+
+    it("should reject title longer than the allowed maximum", async () => {
+      const response = await request(app)
+        .post("/api/tickets")
+        .send({
+          title: "x".repeat(201),
+          description: "Valid description for ticket creation",
+          priority: "HIGH",
+          createdBy: user._id,
+        })
+        .expect(400);
+
+      expect(response.body.success).toBe(false);
+      expect(response.body.errors).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ field: "title" }),
+        ]),
+      );
+    });
   });
 
   describe("GET /api/tickets", () => {
-    it("should fetch tickets", async () => {
+    it("should return all tickets when no filters are provided", async () => {
       await createTestTicket(user, {
         title: "Printer not working",
         description: "Office printer is offline on the third floor",
@@ -103,6 +124,26 @@ describe("Ticket API", () => {
       expect(response.body.success).toBe(true);
       expect(response.body.data).toHaveLength(1);
       expect(response.body.data[0].title).toBe("Unable to login");
+    });
+
+    it("should filter tickets by keyword search in description", async () => {
+      await createTestTicket(user, {
+        title: "Account access issue",
+        description: "User cannot complete login after password reset",
+      });
+      await createTestTicket(user, {
+        title: "Printer not working",
+        description: "Office printer is offline",
+      });
+
+      const response = await request(app)
+        .get("/api/tickets")
+        .query({ search: "password reset" })
+        .expect(200);
+
+      expect(response.body.success).toBe(true);
+      expect(response.body.data).toHaveLength(1);
+      expect(response.body.data[0].title).toBe("Account access issue");
     });
 
     it("should filter tickets by status", async () => {
@@ -193,13 +234,14 @@ describe("Ticket API", () => {
   });
 
   describe("PUT /api/tickets/:id", () => {
-    it("should update a ticket", async () => {
+    it("should update ticket fields", async () => {
       const ticket: TestTicket = await createTestTicket(user);
 
       const response = await request(app)
         .put(`/api/tickets/${ticket._id}`)
         .send({
           title: "Updated ticket title",
+          description: "Updated description with more detail",
           priority: "LOW",
         })
         .expect(200);
@@ -207,8 +249,98 @@ describe("Ticket API", () => {
       expect(response.body.success).toBe(true);
       expect(response.body.data).toMatchObject({
         title: "Updated ticket title",
+        description: "Updated description with more detail",
         priority: "Low",
+        status: "Open",
       });
+    });
+
+    it("should reassign a ticket to a valid user", async () => {
+      const assignee = await createTestUser({
+        name: "Support Agent",
+        email: `support-${Date.now()}@example.com`,
+        role: "SUPPORT",
+      });
+      const ticket: TestTicket = await createTestTicket(user);
+
+      const response = await request(app)
+        .put(`/api/tickets/${ticket._id}`)
+        .send({
+          assignedTo: assignee._id,
+        })
+        .expect(200);
+
+      expect(response.body.success).toBe(true);
+      expect(response.body.data.assignedTo).toMatchObject({
+        _id: assignee._id,
+        name: "Support Agent",
+      });
+      expect(response.body.data.status).toBe("Open");
+    });
+
+    it("should unassign a ticket", async () => {
+      const assignee = await createTestUser({
+        name: "Support Agent",
+        email: `support-unassign-${Date.now()}@example.com`,
+        role: "SUPPORT",
+      });
+      const ticket: TestTicket = await createTestTicket(user);
+
+      await request(app)
+        .put(`/api/tickets/${ticket._id}`)
+        .send({ assignedTo: assignee._id })
+        .expect(200);
+
+      const response = await request(app)
+        .put(`/api/tickets/${ticket._id}`)
+        .send({ assignedTo: null })
+        .expect(200);
+
+      expect(response.body.success).toBe(true);
+      expect(response.body.data.assignedTo).toBeNull();
+    });
+
+    it("should reject invalid input", async () => {
+      const ticket: TestTicket = await createTestTicket(user);
+
+      const response = await request(app)
+        .put(`/api/tickets/${ticket._id}`)
+        .send({
+          title: "Bad",
+        })
+        .expect(400);
+
+      expect(response.body.success).toBe(false);
+      expect(response.body.message).toBe("Validation failed");
+    });
+
+    it("should reject update for non-existent ticket", async () => {
+      const missingId = "507f1f77bcf86cd799439011";
+
+      const response = await request(app)
+        .put(`/api/tickets/${missingId}`)
+        .send({
+          title: "Updated ticket title",
+        })
+        .expect(404);
+
+      expect(response.body.success).toBe(false);
+      expect(response.body.message).toBe("Ticket not found");
+    });
+
+    it("should reject invalid assignee", async () => {
+      const ticket: TestTicket = await createTestTicket(user);
+      const invalidUserId = "507f1f77bcf86cd799439012";
+
+      const response = await request(app)
+        .put(`/api/tickets/${ticket._id}`)
+        .send({
+          assignedTo: invalidUserId,
+        })
+        .expect(404);
+
+      expect(response.body.success).toBe(false);
+      expect(response.body.message).toBe("assignedTo not found");
     });
 
     it("should reject direct status updates via PUT", async () => {
@@ -250,78 +382,62 @@ describe("Ticket API", () => {
 
   describe("PATCH /api/tickets/:id/status", () => {
     describe("valid transitions", () => {
-      it("should transition Open to In Progress", async () => {
-        const ticket: TestTicket = await createTestTicket(user);
+      const validTransitionCases = [
+        {
+          name: "Open to In Progress",
+          targetStatus: "IN_PROGRESS" as const,
+          expectedStatus: "In Progress",
+          prepare: async () => undefined,
+        },
+        {
+          name: "In Progress to Resolved",
+          targetStatus: "RESOLVED" as const,
+          expectedStatus: "Resolved",
+          prepare: async (ticketId: string, changedBy: string) => {
+            await advanceTicketToInProgress(ticketId, changedBy);
+          },
+        },
+        {
+          name: "Resolved to Closed",
+          targetStatus: "CLOSED" as const,
+          expectedStatus: "Closed",
+          prepare: async (ticketId: string, changedBy: string) => {
+            await advanceTicketToResolved(ticketId, changedBy);
+          },
+        },
+        {
+          name: "Open to Cancelled",
+          targetStatus: "CANCELLED" as const,
+          expectedStatus: "Cancelled",
+          prepare: async () => undefined,
+        },
+        {
+          name: "In Progress to Cancelled",
+          targetStatus: "CANCELLED" as const,
+          expectedStatus: "Cancelled",
+          prepare: async (ticketId: string, changedBy: string) => {
+            await advanceTicketToInProgress(ticketId, changedBy);
+          },
+        },
+      ];
 
-        const response = await patchTicketStatus(
-          ticket._id,
-          "IN_PROGRESS",
-          user._id,
-        ).expect(200);
+      it.each(validTransitionCases)(
+        "should allow $name",
+        async ({ targetStatus, expectedStatus, prepare }) => {
+          const ticket: TestTicket = await createTestTicket(user);
+          await prepare(ticket._id, user._id);
 
-        expect(response.body.success).toBe(true);
-        expect(response.body.data.status).toBe("In Progress");
-        expect(await getTicketStatusFromDb(ticket._id)).toBe("In Progress");
-      });
+          const response = await patchTicketStatus(
+            ticket._id,
+            targetStatus,
+            user._id,
+          ).expect(200);
 
-      it("should transition In Progress to Resolved", async () => {
-        const ticket: TestTicket = await createTestTicket(user);
-        await advanceTicketToInProgress(ticket._id, user._id);
-
-        const response = await patchTicketStatus(
-          ticket._id,
-          "RESOLVED",
-          user._id,
-        ).expect(200);
-
-        expect(response.body.success).toBe(true);
-        expect(response.body.data.status).toBe("Resolved");
-        expect(await getTicketStatusFromDb(ticket._id)).toBe("Resolved");
-      });
-
-      it("should transition Resolved to Closed", async () => {
-        const ticket: TestTicket = await createTestTicket(user);
-        await advanceTicketToResolved(ticket._id, user._id);
-
-        const response = await patchTicketStatus(
-          ticket._id,
-          "CLOSED",
-          user._id,
-        ).expect(200);
-
-        expect(response.body.success).toBe(true);
-        expect(response.body.data.status).toBe("Closed");
-        expect(await getTicketStatusFromDb(ticket._id)).toBe("Closed");
-      });
-
-      it("should transition Open to Cancelled", async () => {
-        const ticket: TestTicket = await createTestTicket(user);
-
-        const response = await patchTicketStatus(
-          ticket._id,
-          "CANCELLED",
-          user._id,
-        ).expect(200);
-
-        expect(response.body.success).toBe(true);
-        expect(response.body.data.status).toBe("Cancelled");
-        expect(await getTicketStatusFromDb(ticket._id)).toBe("Cancelled");
-      });
-
-      it("should transition In Progress to Cancelled", async () => {
-        const ticket: TestTicket = await createTestTicket(user);
-        await advanceTicketToInProgress(ticket._id, user._id);
-
-        const response = await patchTicketStatus(
-          ticket._id,
-          "CANCELLED",
-          user._id,
-        ).expect(200);
-
-        expect(response.body.success).toBe(true);
-        expect(response.body.data.status).toBe("Cancelled");
-        expect(await getTicketStatusFromDb(ticket._id)).toBe("Cancelled");
-      });
+          expect(response.body.success).toBe(true);
+          expect(response.body.data.status).toBe(expectedStatus);
+          expect(await getTicketStatusFromDb(ticket._id)).toBe(expectedStatus);
+        },
+      );
 
       it("should follow the full happy path Open to Closed", async () => {
         const ticket: TestTicket = await createTestTicket(user);
@@ -369,7 +485,7 @@ describe("Ticket API", () => {
     describe("invalid transitions", () => {
       const expectRejectedTransition = async (
         ticketId: string,
-        targetStatus: "OPEN" | "IN_PROGRESS" | "RESOLVED" | "CLOSED" | "CANCELLED",
+        targetStatus: TicketStatusInput,
         expectedStatus: string,
         fromStatusLabel: string,
         toStatusLabel: string,
@@ -386,141 +502,84 @@ describe("Ticket API", () => {
         expect(response.body.message).toBe("Invalid status transition");
         expect(response.body.errors).toEqual(
           expect.arrayContaining([
-            `Cannot transition from ${fromStatusLabel} to ${toStatusLabel}`,
+            expect.objectContaining({
+              field: "status",
+              message: `Cannot transition from ${fromStatusLabel} to ${toStatusLabel}`,
+            }),
           ]),
         );
         expect(await getTicketStatusFromDb(ticketId)).toBe(expectedStatus);
         expect(await getStatusHistoryCount(ticketId)).toBe(historyBefore);
       };
 
-      it("should reject Open to Closed", async () => {
-        const ticket: TestTicket = await createTestTicket(user);
-        await expectRejectedTransition(
-          ticket._id,
-          "CLOSED",
-          "Open",
-          "Open",
-          "Closed",
-        );
-      });
+      const invalidTransitionCases = [
+        {
+          name: "Open to Resolved",
+          targetStatus: "RESOLVED" as const,
+          fromStatus: "Open",
+          toStatus: "Resolved",
+          prepare: async () => undefined,
+        },
+        {
+          name: "Open to Closed",
+          targetStatus: "CLOSED" as const,
+          fromStatus: "Open",
+          toStatus: "Closed",
+          prepare: async () => undefined,
+        },
+        {
+          name: "Resolved to Cancelled",
+          targetStatus: "CANCELLED" as const,
+          fromStatus: "Resolved",
+          toStatus: "Cancelled",
+          prepare: async (ticketId: string, changedBy: string) => {
+            await advanceTicketToResolved(ticketId, changedBy);
+          },
+        },
+        {
+          name: "Resolved to Open",
+          targetStatus: "OPEN" as const,
+          fromStatus: "Resolved",
+          toStatus: "Open",
+          prepare: async (ticketId: string, changedBy: string) => {
+            await advanceTicketToResolved(ticketId, changedBy);
+          },
+        },
+        {
+          name: "Closed to Open",
+          targetStatus: "OPEN" as const,
+          fromStatus: "Closed",
+          toStatus: "Open",
+          prepare: async (ticketId: string, changedBy: string) => {
+            await advanceTicketToClosed(ticketId, changedBy);
+          },
+        },
+        {
+          name: "Cancelled to Open",
+          targetStatus: "OPEN" as const,
+          fromStatus: "Cancelled",
+          toStatus: "Open",
+          prepare: async (ticketId: string, changedBy: string) => {
+            await advanceTicketToCancelled(ticketId, changedBy);
+          },
+        },
+      ];
 
-      it("should reject Open to Resolved", async () => {
-        const ticket: TestTicket = await createTestTicket(user);
-        await expectRejectedTransition(
-          ticket._id,
-          "RESOLVED",
-          "Open",
-          "Open",
-          "Resolved",
-        );
-      });
+      it.each(invalidTransitionCases)(
+        "should reject $name",
+        async ({ targetStatus, fromStatus, toStatus, prepare }) => {
+          const ticket: TestTicket = await createTestTicket(user);
+          await prepare(ticket._id, user._id);
 
-      it("should reject Open to Open", async () => {
-        const ticket: TestTicket = await createTestTicket(user);
-        await expectRejectedTransition(
-          ticket._id,
-          "OPEN",
-          "Open",
-          "Open",
-          "Open",
-        );
-      });
-
-      it("should reject In Progress to Open", async () => {
-        const ticket: TestTicket = await createTestTicket(user);
-        await advanceTicketToInProgress(ticket._id, user._id);
-        await expectRejectedTransition(
-          ticket._id,
-          "OPEN",
-          "In Progress",
-          "In Progress",
-          "Open",
-        );
-      });
-
-      it("should reject In Progress to Closed", async () => {
-        const ticket: TestTicket = await createTestTicket(user);
-        await advanceTicketToInProgress(ticket._id, user._id);
-        await expectRejectedTransition(
-          ticket._id,
-          "CLOSED",
-          "In Progress",
-          "In Progress",
-          "Closed",
-        );
-      });
-
-      it("should reject Resolved to In Progress", async () => {
-        const ticket: TestTicket = await createTestTicket(user);
-        await advanceTicketToResolved(ticket._id, user._id);
-        await expectRejectedTransition(
-          ticket._id,
-          "IN_PROGRESS",
-          "Resolved",
-          "Resolved",
-          "In Progress",
-        );
-      });
-
-      it("should reject Resolved to Cancelled", async () => {
-        const ticket: TestTicket = await createTestTicket(user);
-        await advanceTicketToResolved(ticket._id, user._id);
-        await expectRejectedTransition(
-          ticket._id,
-          "CANCELLED",
-          "Resolved",
-          "Resolved",
-          "Cancelled",
-        );
-      });
-
-      it("should reject Closed to In Progress", async () => {
-        const ticket: TestTicket = await createTestTicket(user);
-        await advanceTicketToClosed(ticket._id, user._id);
-        await expectRejectedTransition(
-          ticket._id,
-          "IN_PROGRESS",
-          "Closed",
-          "Closed",
-          "In Progress",
-        );
-      });
-
-      it("should reject Closed to Resolved", async () => {
-        const ticket: TestTicket = await createTestTicket(user);
-        await advanceTicketToClosed(ticket._id, user._id);
-        await expectRejectedTransition(
-          ticket._id,
-          "RESOLVED",
-          "Closed",
-          "Closed",
-          "Resolved",
-        );
-      });
-
-      it("should reject Cancelled to Open", async () => {
-        const ticket: TestTicket = await createTestTicket(user);
-        await patchTicketStatus(ticket._id, "CANCELLED", user._id).expect(200);
-        await expectRejectedTransition(
-          ticket._id,
-          "OPEN",
-          "Cancelled",
-          "Cancelled",
-          "Open",
-        );
-      });
-
-      it("should reject Cancelled to In Progress", async () => {
-        const ticket: TestTicket = await createTestTicket(user);
-        await patchTicketStatus(ticket._id, "CANCELLED", user._id).expect(200);
-        await expectRejectedTransition(
-          ticket._id,
-          "IN_PROGRESS",
-          "Cancelled",
-          "Cancelled",
-          "In Progress",
-        );
-      });
+          await expectRejectedTransition(
+            ticket._id,
+            targetStatus,
+            fromStatus,
+            fromStatus,
+            toStatus,
+          );
+        },
+      );
     });
 
     it("should reject invalid ticket id", async () => {
@@ -533,6 +592,22 @@ describe("Ticket API", () => {
         .expect(400);
 
       expect(response.body.success).toBe(false);
+    });
+
+    it("should reject invalid status value", async () => {
+      const ticket: TestTicket = await createTestTicket(user);
+
+      const response = await request(app)
+        .patch(`/api/tickets/${ticket._id}/status`)
+        .send({
+          status: "NOT_A_STATUS",
+          changedBy: user._id,
+        })
+        .expect(400);
+
+      expect(response.body.success).toBe(false);
+      expect(response.body.message).toBe("Validation failed");
+      expect(await getTicketStatusFromDb(ticket._id)).toBe("Open");
     });
   });
 });

@@ -1,5 +1,6 @@
 import Comment from "../models/Comment";
 import Ticket from "../models/Ticket";
+import { fieldError } from "../types/apiErrors";
 import {
   ServiceError,
   handleDatabaseError,
@@ -25,7 +26,7 @@ const assertTicketExists = async (ticketId: string) => {
 
   if (!ticket) {
     throw new ServiceError("Ticket not found", 404, [
-      "No ticket found with the provided id",
+      fieldError("ticketId", "No ticket found with the provided id"),
     ]);
   }
 
@@ -41,7 +42,7 @@ export const createComment = async (
 
     if (!message || !createdBy) {
       throw new ServiceError("Missing required fields", 400, [
-        "message and createdBy are required",
+        fieldError("unknown", "message and createdBy are required"),
       ]);
     }
 

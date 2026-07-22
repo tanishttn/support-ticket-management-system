@@ -5,6 +5,7 @@ export {
 
 export {
   ApiError,
+  getErrorMessage,
   request,
   requestPaginated,
   type ApiErrorDetail,

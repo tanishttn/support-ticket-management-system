@@ -29,6 +29,9 @@ export type ApiFailureResponse = {
 
 export type ApiResponse<T> = ApiSuccessResponse<T> | ApiFailureResponse;
 
+const NETWORK_ERROR_MESSAGE =
+  "Unable to reach the server. Check your connection and try again.";
+
 export class ApiError extends Error {
   readonly statusCode: number;
   readonly errors: ApiErrorDetail[];
@@ -51,6 +54,20 @@ export class ApiError extends Error {
 
     return fieldErrors;
   }
+}
+
+export function getErrorMessage(err: unknown, fallback: string): string {
+  if (err instanceof ApiError) {
+    if (err.statusCode === 0) {
+      return NETWORK_ERROR_MESSAGE;
+    }
+
+    if (err.message) {
+      return err.message;
+    }
+  }
+
+  return fallback;
 }
 
 type QueryParamValue = string | number | undefined;
@@ -140,10 +157,12 @@ function throwApiError(response: Response, payload: unknown): never {
     throw new ApiError(payload.message, response.status, payload.errors ?? []);
   }
 
-  throw new ApiError(
-    `Request failed with status ${response.status}`,
-    response.status,
-  );
+  const message =
+    response.status >= 500
+      ? "Something went wrong on the server. Please try again."
+      : "Something went wrong. Please try again.";
+
+  throw new ApiError(message, response.status);
 }
 
 async function executeRequest(
@@ -171,10 +190,8 @@ async function executeRequest(
 
   try {
     response = await fetch(url, init);
-  } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Network request failed";
-    throw new ApiError(message, 0);
+  } catch {
+    throw new ApiError(NETWORK_ERROR_MESSAGE, 0);
   }
 
   const payload = await parseResponseBody(response);

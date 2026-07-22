@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ApiError } from "../api/client";
+import { ApiError, getErrorMessage } from "../api/client";
 import {
   createTicket as createTicketApi,
   type CreateTicketPayload,
@@ -33,11 +33,7 @@ export function useCreateTicket() {
 
         setCreatedBy(defaultCreator._id);
       } catch (err) {
-        const message =
-          err instanceof ApiError
-            ? err.message
-            : "Failed to load users for ticket creation.";
-        setError(message);
+        setError(getErrorMessage(err, "Failed to load users for ticket creation."));
         setCreatedBy("");
       } finally {
         setLoading(false);

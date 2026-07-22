@@ -1,12 +1,9 @@
 import type { Comment } from "../api/commentApi";
+import { formatDate } from "../utils/formatDate";
 
 type CommentListProps = {
   comments: Comment[];
 };
-
-function formatDate(value: string): string {
-  return new Date(value).toLocaleString();
-}
 
 export function CommentList({ comments }: CommentListProps) {
   return (
